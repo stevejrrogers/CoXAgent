@@ -251,16 +251,17 @@ pub fn state_surfaces(state: &ProjectState) -> Vec<Surface> {
             continue;
         }
         // Sweep-authored remediation tickets TALK ABOUT their finding — their
-        // body necessarily echoes detector-shaped text, so rescanning them
-        // re-flagged each one on every pass and spawned an endless filing
-        // chain (SEC-919A21 -> SEC-12CF60 -> SEC-480127 -> SEC-8DED5F, and
-        // SEC-58210B -> SEC-DE3FC7 -> SEC-659EC5 on the credential side).
-        // They are machine-written, never fresh untrusted input, so their
-        // BODY is elided — but their ticket-surface LABEL stays, keeping the
-        // deterministic `ticket_id_for` mapping alive: a real re-leak on a
-        // still-fixed surface keeps refiring the SAME id instead of spawning
-        // a duplicate under a fresh key. Human-closed rows exit above as
-        // terminal history either way.
+        // body necessarily echoes the very shape the detectors match, so
+        // rescanning them re-flagged each one on every pass and spawned an
+        // endless filing chain (SEC-919A21 -> SEC-12CF60 -> SEC-480127 ->
+        // SEC-8DED5F; SEC-58210B -> SEC-DE3FC7 -> SEC-659EC5 for credentials).
+        // They are machine-written behind the closed-loop tests below — never
+        // fresh untrusted input — so their BODY is elided to a placeholder;
+        // but their ticket-surface LABEL stays, keeping the deterministic
+        // `ticket_id_for` mapping alive: a real re-leak on a still-fixed
+        // surface keeps refiring the SAME id instead of spawning a duplicate
+        // under a fresh key. Human-closed rows exit above as terminal history
+        // either way.
         let body = if is_sweep_artifact(t) {
             ARTIFACT_PLACEHOLDER.to_owned()
         } else {
@@ -520,7 +521,10 @@ mod tests {
             coxagent_domain::Role::Po,
             Status::Rejected,
         );
-        assert!(closed.is_ok(), "Open -> Rejected must be a legal transition");
+        assert!(
+            closed.is_ok(),
+            "Open -> Rejected must be a legal transition"
+        );
 
         // Nothing re-trips: neither the Fixed ticket nor any other surface.
         let rescan = sweep(&crate::security_sweep::state_surfaces(&state));
