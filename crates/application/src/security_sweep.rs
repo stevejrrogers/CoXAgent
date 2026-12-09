@@ -250,17 +250,18 @@ pub fn state_surfaces(state: &ProjectState) -> Vec<Surface> {
         if matches!(t.status(), Status::Documented | Status::Rejected) {
             continue;
         }
-        // Sweep-authored remediation tickets TALK ABOUT their own finding —
-        // their body necessarily restates the very shape the detectors match,
-        // so scanning them re-flagged each one on every pass and spawned an
+        // Sweep-authored remediation tickets TALK ABOUT their finding — their
+        // body necessarily echoes the very shape the detectors match, so
+        // rescanning them re-flagged each one on every pass and spawned an
         // endless filing chain (SEC-919A21 -> SEC-12CF60 -> SEC-480127 ->
         // SEC-8DED5F; SEC-58210B -> SEC-DE3FC7 -> SEC-659EC5 for credentials).
-        // Their content is machine-written behind the closed-loop tests below,
-        // or a human-closed historical row — never fresh untrusted input — so
-        // they are NOT active brief surfaces. Self-elided provenance: rather
-        // than dropping them outright they enter the snapshot with a
-        // placeholder body, keeping their ticket-surface label in play so real
-        // re-leaks after fix-and-close still refire via `ticket_id_for`.
+        // They are machine-written behind the closed-loop tests below — never
+        // fresh untrusted input — so their BODY is elided to a placeholder;
+        // but their ticket-surface LABEL stays, keeping the deterministic
+        // `ticket_id_for` mapping alive: a real re-leak on a still-fixed
+        // surface keeps refiring the SAME id instead of spawning a duplicate
+        // under a fresh key. Human-closed rows exit above as terminal history
+        // either way.
         let body = if is_sweep_artifact(t) {
             ARTIFACT_PLACEHOLDER.to_owned()
         } else {
