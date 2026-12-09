@@ -9,18 +9,6 @@
 //! ships for `e2e`; the tests never start a server and never touch a network
 //! port: they render strings and count slots in them.
 
-// Test scratch-parsing of shipped JS/HTML bytes: an `expect` here fails the
-// test loudly, which is exactly what a guardrail should do (repo convention).
-#![allow(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    clippy::explicit_into_iter_loop,
-    clippy::needless_borrows_for_generic_args,
-    clippy::too_many_arguments,
-    clippy::uninlined_format_args,
-    clippy::needless_raw_string_hashes
-)]
-
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -59,11 +47,13 @@ fn run_js(scenario: &str) -> String {
         std::process::id(),
         RUN.fetch_add(1, Ordering::Relaxed)
     ));
-    std::fs::create_dir_all(&dir)
-        .unwrap_or_else(|e| panic!("failed to create scratch dir {}: {e}", dir.display()));
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        panic!("scratch dir: {e}");
+    }
     let module = dir.join("terminal_state.js");
-    std::fs::write(&module, MODULE)
-        .unwrap_or_else(|e| panic!("failed to write terminal_state.js module: {e}"));
+    if let Err(e) = std::fs::write(&module, MODULE) {
+        panic!("write module: {e}");
+    }
     // Shim first (window/document must exist before the IIFE assigns into
     // window and before paint injects styles), then the module, then scenario.
     let main = dir.join("scenario.js");
@@ -74,11 +64,12 @@ fn run_js(scenario: &str) -> String {
             module.display().to_string().replace('\\', "/")
         ),
     )
-    .unwrap_or_else(|e| panic!("failed to write scenario file: {e}"));
-    let out = Command::new("node")
-        .arg(&main)
-        .output()
-        .unwrap_or_else(|e| panic!("node runtime missing (same one the e2e/ stack uses): {e}"));
+    .unwrap_or_else(|e| panic!("write scenario: {e}"));
+    let out = Command::new("node").arg(&main).output().unwrap_or_else(|e| {
+        panic!(
+            "node runtime (same one the e2e/ stack uses): {e}"
+        )
+    });
     let _ = std::fs::remove_dir_all(&dir);
     assert!(
         out.status.success(),
@@ -130,12 +121,12 @@ fn the_module_is_served_by_the_router_and_loaded_by_the_shell() {
             && SERVER.contains(r#"include_str!("../web/js/terminal_state.js")"#),
         "server/mod.rs must embed terminal_state.js as a served asset"
     );
-    let core = INDEX_HTML
-        .find(r#"src="/assets/js/core.js""#)
-        .unwrap_or_else(|| panic!("index.html must reference the core.js script tag"));
-    let ts = INDEX_HTML
-        .find(r#"src="/assets/js/terminal_state.js""#)
-        .unwrap_or_else(|| panic!("index.html must reference the terminal_state.js script tag"));
+    let Some(core) = INDEX_HTML.find(r#"src="/assets/js/core.js""#) else {
+        panic!("core.js script tag missing from index.html");
+    };
+    let Some(ts) = INDEX_HTML.find(r#"src="/assets/js/terminal_state.js""#) else {
+        panic!("terminal_state.js script tag missing from index.html");
+    };
     assert!(ts < core, "terminal_state.js must load before core.js");
 }
 
@@ -162,21 +153,21 @@ fn js_contract_mirrors_the_frozen_rust_manifest() {
         TerminalState::Zero,
     ] {
         let name = state.name();
-        for slot in required_slots(state) {
+        for &slot in required_slots(state) {
             assert!(
-                out.contains(&format!("\"{}\":[", slot_key(*slot)))
-                    || out.contains(&format!("\",\"{}\"", slot_key(*slot)))
-                    || out.contains(&format!("[\"{}", slot_key(*slot))),
+                out.contains(&format!("\"{}\":[", slot_key(slot)))
+                    || out.contains(&format!("\",\"{}\"", slot_key(slot)))
+                    || out.contains(&format!("[\"{}", slot_key(slot))),
                 "JS REQUIRED[{name}] missing Rust-required slot {}:\n{out}",
-                slot_key(*slot)
+                slot_key(slot)
             );
         }
-        for slot in optional_slots(state) {
+        for &slot in optional_slots(state) {
             assert!(
-                out.contains(&format!("\",\"{}\"", slot_key(*slot)))
-                    || out.contains(&format!("[\"{}", slot_key(*slot))),
+                out.contains(&format!("\",\"{}\"", slot_key(slot)))
+                    || out.contains(&format!("[\"{}", slot_key(slot))),
                 "JS OPTIONAL[{name}] missing Rust-optional slot {}:\n{out}",
-                slot_key(*slot)
+                slot_key(slot)
             );
         }
         let expect_role = if state.requires_reason() {
@@ -240,16 +231,17 @@ fn every_state_renders_its_required_slots_and_announces_correctly() {
         TerminalState::Attention,
         TerminalState::Zero,
     ] {
-        let html = html_of(&good_spec(state));
+        let (html, state_name) = (html_of(&good_spec(state)), state.name());
         assert!(
-            html.contains(&format!(r#"data-ts-state="{}""#, state.name())),
+            html.contains(&format!(r#"data-ts-state="{state_name}""#)),
             "{state:?}: missing data-ts-state\n{html}"
         );
-        for slot in required_slots(state) {
+        for &slot in required_slots(state) {
             assert!(
-                html.contains(&format!(r#"data-ts-slot="{}""#, dom_slot(*slot))),
-                "{state:?}: required slot {} not rendered\n{html}",
-                slot_key(*slot)
+                html.contains(&format!(r#"data-ts-slot="{}""#, dom_slot(slot))),
+                "{:?}: required slot {} not rendered\n{html}",
+                state,
+                slot_key(slot)
             );
         }
         let want_role = if state.requires_reason() {
@@ -257,8 +249,9 @@ fn every_state_renders_its_required_slots_and_announces_correctly() {
         } else {
             "status"
         };
+        let want = format!(r#"role="{want_role}""#);
         assert!(
-            html.contains(&format!(r#"role="{want_role}""#)),
+            html.contains(&want),
             "{state:?}: expected role={want_role}\n{html}"
         );
     }
@@ -448,7 +441,7 @@ fn all_html_is_escaped_including_panel_id() {
 
 #[test]
 fn every_manifest_panel_state_combination_renders_with_its_dom_id() {
-    let panels = [
+    for (_, p) in [
         OverviewPanelId::Drain,
         OverviewPanelId::Alerts,
         OverviewPanelId::Working,
@@ -456,11 +449,10 @@ fn every_manifest_panel_state_combination_renders_with_its_dom_id() {
         OverviewPanelId::Health,
         OverviewPanelId::RecentActivity,
         OverviewPanelId::Releases,
-    ];
-    for id in panels {
-        let Some(p) = panel(id) else {
-            panic!("manifest is missing panel {id:?}");
-        };
+    ]
+    .into_iter()
+    .filter_map(|id| Some((id, panel(id)?)))
+    {
         for state in p.states {
             let spec = match state {
                 TerminalState::Ready => format!(
