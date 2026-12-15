@@ -4,6 +4,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod archive_read;
+pub mod payment_retry;
 pub mod artifacts;
 pub mod attribution_invariants;
 pub mod auth;
@@ -60,6 +61,8 @@ pub mod system_chat;
 pub mod tokens;
 pub mod ts;
 pub mod use_cases;
+#[cfg(test)]
+mod payment_retry_tests;
 pub mod verify_cache;
 pub mod wiki_views;
 pub mod working_hours;

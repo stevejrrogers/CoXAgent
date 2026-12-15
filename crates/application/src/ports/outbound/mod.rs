@@ -17,6 +17,7 @@ pub mod merge_lock;
 pub mod notify;
 pub mod outbox;
 pub mod overview_inventory;
+pub mod payment_gateway;
 pub mod payments;
 pub mod pr_report;
 pub mod probe;
@@ -49,6 +50,10 @@ pub use outbox::{MemoryOutboxStore, OutboxStorePort};
 pub use overview_inventory::{LivePanelInventory, OverviewInventoryPort};
 pub mod fold_drift_source;
 pub use fold_drift_source::FoldDriftSourcePort;
+pub use payment_gateway::{
+    AuthorizationApproved, AuthorizationRequest, GatewayError, GatewayErrorKind,
+    PaymentGatewayPort,
+};
 pub use payments::{
     ChargeReceipt, ChargeRequest, ChargeStatus, CurrencyCode, PaymentError, PaymentsPort,
     RefundReceipt,
