@@ -33,7 +33,9 @@
 // fabricated for the missing ledger.
 // ---------------------------------------------------------------------------
 
-use coxagent_domain::{Complexity, Priority, Role, Status, Ticket, TicketId, TicketType};
+use coxagent_domain::{
+    Complexity, Priority, Role, Status, TechnicalDesign, Ticket, TicketId, TicketType, UxDesign,
+};
 
 const PARENT: &str = "F444";
 const MVP: &str = "F444.r1";
@@ -120,7 +122,7 @@ fn the_split_produces_exactly_two_tickets_under_the_epic() {
     let family = [PARENT, MVP, FOLLOWUP];
     assert_eq!(family.len(), 3, "one epic + exactly two children");
     assert!(
-        !family.iter().any(|id| *id == "F444-C"),
+        !family.contains(&"F444-C"),
         "no third ticket may be created by the split"
     );
 }
@@ -134,8 +136,8 @@ fn scope_partition_is_a_perfect_cover_of_the_original_requirements() {
 
     // Nothing dropped: every original requirement is claimed somewhere.
     for req in &universe {
-        let claims = if MVP_SCOPE.contains(req) { 1 } else { 0 }
-            + if FOLLOWUP_SCOPE.contains(req) { 1 } else { 0 };
+        let claims =
+            i32::from(MVP_SCOPE.contains(req)) + i32::from(FOLLOWUP_SCOPE.contains(req));
         assert_eq!(claims, 1, "requirement {req:?} must map to exactly one child");
     }
     // Nothing duplicated: the children's scopes are disjoint...
@@ -239,7 +241,6 @@ fn both_children_carry_complete_standalone_metadata() {
 #[test]
 fn mvp_ships_while_the_blocked_followup_waits_at_its_gate() {
     let mut mvp = mvp();
-    use coxagent_domain::TechnicalDesign;
     mvp.set_technical_design(
         Role::Sa,
         TechnicalDesign {
@@ -253,7 +254,6 @@ fn mvp_ships_while_the_blocked_followup_waits_at_its_gate() {
         },
     )
     .expect("SA designs the shippable MVP slice");
-    use coxagent_domain::UxDesign;
     mvp.set_ux_design(
         Role::Sa,
         UxDesign {
