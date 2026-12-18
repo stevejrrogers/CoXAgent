@@ -23,6 +23,7 @@ use coxagent_domain::{
     Complexity, Priority, Role, Status, Ticket as DomainTicket, TicketId, TicketType,
 };
 
+use crate::doc_leak_scan::PLACEHOLDER_WORDS;
 use crate::state::ProjectState;
 
 /// Umbrella epic every security remediation hangs off (same pattern as
@@ -63,6 +64,27 @@ pub struct SecFinding {
     pub detail: String,
 }
 
+/// Is this prefixed-token tail built only from placeholder words?
+///
+/// Regression for SEC-EF0C80: the GATE-D8DE4D ticket body quotes the
+/// obviously-fake fixture `xoxb-DUMMY-EXAMPLE` as documentation; every sweep
+/// re-flagged that ticket as a leaked Slack token and filed a remediation bug
+/// with nothing to rotate. A tail whose `-`/`_`-separated segments are ALL
+/// placeholder words carries no entropy and is a fixture, not a credential.
+/// Reuses `doc_leak_scan::PLACEHOLDER_WORDS` so both detectors agree on what
+/// "obviously-fake" means.
+fn is_placeholder_tail(tail: &str) -> bool {
+    let segments: Vec<String> = tail
+        .split(['-', '_'])
+        .filter(|s| !s.is_empty())
+        .map(str::to_ascii_lowercase)
+        .collect();
+    !segments.is_empty()
+        && segments
+            .iter()
+            .all(|seg| PLACEHOLDER_WORDS.contains(&seg.as_str()))
+}
+
 /// Credential detectors: (name, matcher). Substring/prefix shapes chosen for
 /// precision over recall — a false ticket erodes trust in the sweep faster
 /// than a missed hit (the repo also has forge-side secret scanning).
@@ -87,11 +109,11 @@ fn credential_hit(body: &str) -> Option<(&'static str, String)> {
                     .chars()
                     .next_back()
                     .is_some_and(|c| c.is_ascii_alphanumeric());
-            let tail = body[start + prefix.len()..]
+            let tail: String = body[start + prefix.len()..]
                 .chars()
                 .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
-                .count();
-            if starts_token && tail >= *min_tail {
+                .collect();
+            if starts_token && tail.chars().count() >= *min_tail && !is_placeholder_tail(&tail) {
                 let masked: String = body[start..].chars().take(8).collect();
                 return Some((name, format!("{masked}…")));
             }
@@ -423,6 +445,34 @@ mod tests {
         // The still-live shape keeps tripping the detector unchanged.
         assert_eq!(
             sweep(&[s("file:x", "postgres://app:hunter2@db:5432/x")]).len(),
+            1
+        );
+    }
+
+    /// Regression for SEC-EF0C80: the GATE-D8DE4D ticket body quotes the
+    /// obviously-fake fixture `xoxb-DUMMY-EXAMPLE` as documentation. Every
+    /// sweep re-flagged that ticket as a leaked Slack token and filed a bug
+    /// with nothing to rotate. Placeholder-shaped tails are fixtures, not leaks.
+    #[test]
+    fn obviously_fake_prefixed_token_fixtures_do_not_retrip_the_sweep() {
+        let hits = sweep(&[s(
+            "ticket:GATE-D8DE4D",
+            "allowlist format supports obviously-fake fixtures (`xoxb-DUMMY-EXAMPLE`) \
+             so legitimate test scaffolding still passes",
+        )]);
+        assert!(
+            hits.is_empty(),
+            "placeholder token fixture is documentation, not a leak: got {hits:?}"
+        );
+        // The bit is not a blanket exemption for all xoxb- tokens: a live-looking
+        // token of the same length still trips the detector unchanged.
+        assert_eq!(
+            sweep(&[s("ticket:X", "slack token: xoxb-1234567890-abcdefghij")]).len(),
+            1
+        );
+        // And a real token whose tail merely CONTAINS a placeholder word still trips.
+        assert_eq!(
+            sweep(&[s("ticket:X", "slack token: xoxb-1234567890-dummy9")]).len(),
             1
         );
     }
