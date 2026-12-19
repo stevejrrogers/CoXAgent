@@ -65,11 +65,10 @@ fn run_js(scenario: &str) -> String {
         ),
     )
     .unwrap_or_else(|e| panic!("write scenario: {e}"));
-    let out = Command::new("node").arg(&main).output().unwrap_or_else(|e| {
-        panic!(
-            "node runtime (same one the e2e/ stack uses): {e}"
-        )
-    });
+    let out = Command::new("node")
+        .arg(&main)
+        .output()
+        .unwrap_or_else(|e| panic!("node runtime (same one the e2e/ stack uses): {e}"));
     let _ = std::fs::remove_dir_all(&dir);
     assert!(
         out.status.success(),
@@ -231,7 +230,8 @@ fn every_state_renders_its_required_slots_and_announces_correctly() {
         TerminalState::Attention,
         TerminalState::Zero,
     ] {
-        let (html, state_name) = (html_of(&good_spec(state)), state.name());
+        let html = html_of(&good_spec(state));
+        let state_name = state.name();
         assert!(
             html.contains(&format!(r#"data-ts-state="{state_name}""#)),
             "{state:?}: missing data-ts-state\n{html}"
@@ -441,7 +441,7 @@ fn all_html_is_escaped_including_panel_id() {
 
 #[test]
 fn every_manifest_panel_state_combination_renders_with_its_dom_id() {
-    for (_, p) in [
+    for id in [
         OverviewPanelId::Drain,
         OverviewPanelId::Alerts,
         OverviewPanelId::Working,
@@ -449,10 +449,12 @@ fn every_manifest_panel_state_combination_renders_with_its_dom_id() {
         OverviewPanelId::Health,
         OverviewPanelId::RecentActivity,
         OverviewPanelId::Releases,
-    ]
-    .into_iter()
-    .filter_map(|id| Some((id, panel(id)?)))
-    {
+    ] {
+        // A guardrail must fail loudly when the manifest loses a panel;
+        // silently skipping it would let the loop pass vacuously.
+        let Some(p) = panel(id) else {
+            panic!("manifest is missing panel {id:?}");
+        };
         for state in p.states {
             let spec = match state {
                 TerminalState::Ready => format!(
