@@ -41,8 +41,24 @@ async function openFile(path){
     body.textContent=r.ok?(await r.json()).content:(r.status===415?"(binary file — can't preview)":r.status===413?"(file too large to preview)":"(unavailable)");}
   catch(e){body.textContent="(error)";}
 }
-function copyText(id,btn){const el=document.getElementById(id);if(!el)return;
-  navigator.clipboard.writeText(el.textContent).then(()=>{const o=btn.innerHTML;btn.innerHTML='<i class="ti ti-check"></i>';setTimeout(()=>btn.innerHTML=o,1200);toast("Copied to clipboard","ok");}).catch(()=>{});}
+// The ONE copyText. Classic scripts share a single global scope and this file
+// loads last, so a second definition anywhere silently wins — three variants
+// coexisted and the last one broke every caller of the other two (MCP token
+// copy buttons included). Accepted shapes:
+//   copyText('element-id', btnEl)  — copy an element's textContent
+//   copyText(btnEl, 'raw text')    — copy a literal, flash the button
+//   copyText('raw text')           — copy a literal, toast only
+function copyText(a,b){
+  let text,btn;
+  if(a instanceof Element){btn=a;text=String(b??"");}
+  else if(b instanceof Element&&document.getElementById(a)){btn=b;text=document.getElementById(a).textContent;}
+  else{text=String(a??"");btn=b instanceof Element?b:null;}
+  if(!text)return;
+  navigator.clipboard.writeText(text).then(()=>{
+    if(btn){const o=btn.innerHTML;btn.innerHTML='<i class="ti ti-check"></i>';setTimeout(()=>btn.innerHTML=o,1200);}
+    if(typeof toast==="function")toast("Copied to clipboard","ok");
+    else if(typeof toasty==="function")toasty("Copied","ok");
+  }).catch(()=>{});}
 function renderProjBtn(){
   const p=PROJECTS.find(x=>x.id===PID);
   document.getElementById("proj-mk").textContent=p?projInitial(p):"P";

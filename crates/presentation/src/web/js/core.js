@@ -556,8 +556,6 @@ function actIcon(action){const s=(action||"").toLowerCase();
   if(/review/.test(s))return"eye-check";if(/verif|test/.test(s))return"checkup-list";
   if(/priorit|edit/.test(s))return"adjustments";if(/sprint|standup|retro/.test(s))return"users-group";
   return"point";}
-function relTime(at){if(!at)return"";const d=new Date(at.replace(" ","T"));const s=(Date.now()-d.getTime())/1000;
-  if(s<60)return"just now";if(s<3600)return Math.floor(s/60)+"m ago";if(s<86400)return Math.floor(s/3600)+"h ago";return Math.floor(s/86400)+"d ago";}
 // The per-cycle scorecard table: newest first, each cycle graded A–D by the
 // backend (deterministic, zero tokens). The grade colors match intuition:
 // A shipped, B useful, C idle-but-clean, D churn/incident.

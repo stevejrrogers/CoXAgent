@@ -67,7 +67,11 @@ async function saveDoc(){
   try{DOCS=await(await fetch(api("/docs"))).json();}catch(e){}
   renderDocsList();renderDocMain();
 }
-function cancelEdit(){docsWsClose();DOC_EDIT=false;loadDocs();}
+// Renamed from cancelEdit: shell.js defines cancelEdit(id) for chat-message
+// edits and, loading last in the shared scope, silently shadowed this one —
+// the Wiki Cancel button was re-rendering the chat list instead of leaving
+// doc-edit mode.
+function cancelDocEdit(){docsWsClose();DOC_EDIT=false;loadDocs();}
 // ---- Live collaboration socket --------------------------------------------
 function docsWsClose(){if(RT_PING_T){clearInterval(RT_PING_T);RT_PING_T=null;}if(DOCWS){try{DOCWS.close();}catch(e){}DOCWS=null;}DOCWS_ID=null;}
 function docsWsConnect(id){

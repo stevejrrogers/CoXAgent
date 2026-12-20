@@ -374,7 +374,7 @@ function renderDocMain(){
       <div id="doc-rich" class="rt-edit" contenteditable="true" data-empty="Start writing… use the toolbar to format."></div>
       <div class="doc-actions">
         <button class="pri" onclick="saveDoc()"><i class="ti ti-check"></i> Done</button>
-        <button class="gc-btn" onclick="cancelEdit()">Cancel</button>
+        <button class="gc-btn" onclick="cancelDocEdit()">Cancel</button>
         <span id="rt-status" class="rt-saved"></span>
         <span id="rt-people" class="rt-presence" style="margin-left:auto"></span>
         <button class="gc-btn" style="color:var(--red)" onclick="deleteDoc()"><i class="ti ti-trash"></i> Delete</button>
