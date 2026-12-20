@@ -16,6 +16,7 @@ pub mod cleanup;
 pub mod db_dump;
 pub mod deploy;
 pub mod deps_discovery;
+pub mod keychain;
 pub mod docs_store;
 pub mod email_stub;
 pub mod engine;

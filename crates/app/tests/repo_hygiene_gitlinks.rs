@@ -12,15 +12,22 @@
 
 use std::process::Command;
 
-#[test]
-fn no_gitlinks_are_tracked() {
+/// The whole repo's index, one `ls-files --stage` line per entry. The `:/`
+/// pathspec matters: `-C crates/app` alone lists only this crate's subtree,
+/// which is how root-level gitlink leaks sailed past the first version.
+fn full_index() -> String {
     let root = env!("CARGO_MANIFEST_DIR");
     let out = Command::new("git")
-        .args(["-C", root, "ls-files", "--stage"])
+        .args(["-C", root, "ls-files", "--stage", "--", ":/"])
         .output()
         .expect("git ls-files runs");
     assert!(out.status.success(), "git ls-files failed");
-    let listing = String::from_utf8_lossy(&out.stdout);
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+#[test]
+fn no_gitlinks_are_tracked() {
+    let listing = full_index();
     let gitlinks: Vec<&str> = listing
         .lines()
         .filter(|l| l.starts_with("160000 "))
@@ -30,5 +37,36 @@ fn no_gitlinks_are_tracked() {
         "tracked gitlink(s) found — a nested repo leaked into the index \
          (this repo has no submodules; drop the entry with `git rm --cached`):\n{}",
         gitlinks.join("\n")
+    );
+}
+
+/// Runtime/build junk may never be TRACKED. `.gitignore` cannot evict an
+/// entry that already rides in through a squash or cherry-pick — exactly how
+/// `.coxagent-self-upgrade/deployed-sha` returned after its purge (#360) and
+/// how 2.7k `target/` files landed once (f1a51c14). Tracked paths are the
+/// authority, so the gate checks them, not the working tree.
+#[test]
+fn no_runtime_junk_is_tracked() {
+    const JUNK: &[&str] = &[
+        ".coxagent-self-upgrade/",
+        ".coxagent-worktrees/",
+        ".claude/worktrees/",
+        "/target/",
+        ".cox-watchdog/",
+    ];
+    let listing = full_index();
+    let offenders: Vec<&str> = listing
+        .lines()
+        .filter_map(|l| l.split('\t').nth(1))
+        .filter(|path| {
+            JUNK.iter()
+                .any(|j| path.contains(j) || path.starts_with(j.trim_start_matches('/')))
+        })
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "runtime/build junk is tracked — per-machine state and build output \
+         never belong in the tree (drop with `git rm -r --cached`):\n{}",
+        offenders.join("\n")
     );
 }

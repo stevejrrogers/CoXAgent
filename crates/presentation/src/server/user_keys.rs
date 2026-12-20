@@ -15,7 +15,14 @@
 
 use super::*;
 
+/// Marker prefix: `key` holds a keychain reference, not the secret itself.
+/// The account name after the prefix is the entry's own id (COX-F208).
+pub(super) const KEYCHAIN_REF: &str = "@keychain:";
+
 /// One stored user key. `key` never leaves the server — see [`UserKeyView`].
+/// At rest on macOS `key` is a `@keychain:<id>` reference and the secret lives
+/// in the OS keychain; on hosts without a secure store it stays plaintext
+/// (the documented second-class fallback).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub(super) struct UserKey {
     pub(super) id: String,
@@ -26,6 +33,10 @@ pub(super) struct UserKey {
     /// Model to route this user's requests to (also the probe target).
     pub(super) model: String,
     pub(super) key: String,
+    /// Masked tail kept alongside the reference so the UI can render
+    /// `…cdef` without ever resolving the secret.
+    #[serde(default)]
+    pub(super) key_last4: String,
     #[serde(default)]
     pub(super) created_at: String,
     /// Result of the most recent probe: "ok" or the failure reason.
@@ -33,6 +44,12 @@ pub(super) struct UserKey {
     pub(super) probe: String,
     #[serde(default)]
     pub(super) probe_at: String,
+}
+
+/// Last four characters of `s` (whole string when shorter).
+fn last4(s: &str) -> String {
+    let tail: Vec<char> = s.chars().rev().take(4).collect();
+    tail.into_iter().rev().collect()
 }
 
 /// The masked, client-facing shape of a [`UserKey`].
@@ -50,15 +67,13 @@ struct UserKeyView {
 
 impl UserKey {
     fn view(&self) -> UserKeyView {
-        let tail: String = self
-            .key
-            .chars()
-            .rev()
-            .take(4)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .collect();
+        // A keychain-referenced entry masks from the stored tail; a plaintext
+        // entry (fallback hosts) masks from the key itself.
+        let tail = if self.key.starts_with(KEYCHAIN_REF) {
+            self.key_last4.clone()
+        } else {
+            last4(&self.key)
+        };
         UserKeyView {
             id: self.id.clone(),
             label: self.label.clone(),
@@ -85,6 +100,9 @@ pub(super) struct Uk {
     pub(super) inner: Arc<tokio::sync::Mutex<UserKeysDoc>>,
     pub(super) path: PathBuf,
     pub(super) store: Option<Arc<dyn coxagent_application::ports::outbound::KvDocPort>>,
+    /// OS secret store (COX-F208): the macOS keychain adapter, or the Null
+    /// store on hosts without one — then keys stay plaintext (second class).
+    pub(super) secrets: Arc<dyn coxagent_application::ports::outbound::SecretStorePort>,
 }
 
 impl Uk {
@@ -92,19 +110,63 @@ impl Uk {
         dir: &std::path::Path,
         store: Option<Arc<dyn coxagent_application::ports::outbound::KvDocPort>>,
     ) -> Self {
+        let secrets: Arc<dyn coxagent_application::ports::outbound::SecretStorePort> =
+            match coxagent_infrastructure::keychain::MacKeychain::for_host() {
+                Some(kc) => Arc::new(kc),
+                None => Arc::new(coxagent_application::ports::outbound::NullSecretStore),
+            };
         let path = dir.join("user-llm-keys.json");
         let text = if let Some(s) = &store {
             s.load("user-llm-keys").await.ok().flatten()
         } else {
             std::fs::read_to_string(&path).ok()
         };
-        let inner = text
+        let inner: UserKeysDoc = text
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
-        Self {
+        let uk = Self {
             inner: Arc::new(tokio::sync::Mutex::new(inner)),
             path,
             store,
+            secrets,
+        };
+        uk.migrate_to_keychain().await;
+        uk
+    }
+
+    /// COX-F208 migration: any plaintext key still at rest moves into the OS
+    /// keychain on first load — the stored record keeps only the reference and
+    /// the masked tail. A host without a secure store migrates nothing.
+    async fn migrate_to_keychain(&self) {
+        let mut moved = 0usize;
+        {
+            let mut doc = self.inner.lock().await;
+            for keys in doc.keys.values_mut() {
+                for k in keys.iter_mut() {
+                    if k.key.starts_with(KEYCHAIN_REF) || k.key.is_empty() {
+                        continue;
+                    }
+                    if self.secrets.put(&k.id, &k.key).await.is_ok() {
+                        k.key_last4 = last4(&k.key);
+                        k.key = format!("{KEYCHAIN_REF}{}", k.id);
+                        moved += 1;
+                    }
+                }
+            }
+        }
+        if moved > 0 {
+            self.save().await;
+            tracing::info!("BYOK: moved {moved} key(s) into the OS keychain");
+        }
+    }
+
+    /// Resolve an entry to its usable secret: keychain lookup for references,
+    /// the stored value itself for plaintext-fallback hosts.
+    pub(super) async fn resolve(&self, k: &UserKey) -> Option<String> {
+        if let Some(id) = k.key.strip_prefix(KEYCHAIN_REF) {
+            self.secrets.get(id).await.ok().flatten()
+        } else {
+            Some(k.key.clone())
         }
     }
 
@@ -226,12 +288,22 @@ pub(super) async fn add_key_ep(
     } else {
         body.label.trim().to_owned()
     };
+    // COX-F208: the secret goes into the OS keychain; the record keeps a
+    // reference + masked tail. On hosts without a secure store the put fails
+    // and the key stays plaintext at rest (documented fallback).
+    let id = format!("k{}", uuid::Uuid::new_v4().simple());
+    let (stored_key, tail) = if app.user_keys.secrets.put(&id, &api_key).await.is_ok() {
+        (format!("{KEYCHAIN_REF}{id}"), last4(&api_key))
+    } else {
+        (api_key, String::new())
+    };
     let entry = UserKey {
-        id: format!("k{}", uuid::Uuid::new_v4().simple()),
+        id,
         label,
         base_url,
         model,
-        key: api_key,
+        key: stored_key,
+        key_last4: tail,
         created_at: now.clone(),
         probe: "ok".to_owned(),
         probe_at: now,
@@ -259,11 +331,19 @@ pub(super) async fn retest_key_ep(
         doc.keys
             .get(&me)
             .and_then(|v| v.iter().find(|k| k.id == id))
-            .map(|k| (k.base_url.clone(), k.key.clone(), k.model.clone()))
+            .cloned()
     };
-    let Some((base_url, key, model)) = target else {
+    let Some(entry) = target else {
         return axum::http::StatusCode::NOT_FOUND.into_response();
     };
+    let Some(key) = app.user_keys.resolve(&entry).await else {
+        return (
+            axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({"error": "secret missing from the OS keychain — delete and re-add this key"})),
+        )
+            .into_response();
+    };
+    let (base_url, model) = (entry.base_url, entry.model);
     let outcome = probe_key(&base_url, &key, &model).await;
     let (probe, status) = match &outcome {
         Ok(()) => ("ok".to_owned(), axum::http::StatusCode::OK),
@@ -309,6 +389,9 @@ pub(super) async fn delete_key_ep(
     if !removed {
         return axum::http::StatusCode::NOT_FOUND.into_response();
     }
+    // Best-effort keychain cleanup; a stranded keychain item is harmless and
+    // unreachable once the record is gone.
+    let _ = app.user_keys.secrets.delete(&id).await;
     app.user_keys.save().await;
     audit_push(&app.audit, &me, format!("deleted LLM key {id}"), 204).await;
     axum::http::StatusCode::NO_CONTENT.into_response()
@@ -335,6 +418,7 @@ mod tests {
             base_url: "https://x".into(),
             model: "m".into(),
             key: "sk-secret-abcdef".into(),
+            key_last4: String::new(),
             created_at: String::new(),
             probe: "ok".into(),
             probe_at: String::new(),
@@ -354,11 +438,31 @@ mod tests {
             base_url: String::new(),
             model: String::new(),
             key: "ab".into(),
+            key_last4: String::new(),
             created_at: String::new(),
             probe: String::new(),
             probe_at: String::new(),
         };
         assert_eq!(k.view().key_last4, "ab");
+    }
+
+    #[test]
+    fn a_keychain_referenced_entry_masks_from_the_stored_tail() {
+        // COX-F208: at rest the record holds only the reference + tail; the
+        // view must render the tail and must never leak the reference id as
+        // if it were key material.
+        let k = UserKey {
+            id: "k9".into(),
+            label: String::new(),
+            base_url: String::new(),
+            model: String::new(),
+            key: format!("{KEYCHAIN_REF}k9"),
+            key_last4: "cdef".into(),
+            created_at: String::new(),
+            probe: String::new(),
+            probe_at: String::new(),
+        };
+        assert_eq!(k.view().key_last4, "cdef");
     }
 
     #[test]
