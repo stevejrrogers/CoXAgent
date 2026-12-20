@@ -70,11 +70,20 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
         let Some(cargo_text) = files.read(&self.work_dir.join("Cargo.toml")).await else {
             return;
         };
-        let Some(cur) = super::parse_cargo_version(&cargo_text)
+        let Some(manifest_ver) = super::parse_cargo_version(&cargo_text)
             .as_deref()
             .and_then(|v| SemVer::parse(v).ok())
         else {
             return;
+        };
+        // Self-heal against a rewound manifest: bump from whichever is HIGHER,
+        // the manifest or the latest v* tag. A stale release PR merged after
+        // main moved on rewound Cargo.toml from 2.37.2 to 2.23.0 (PR #744) and
+        // three later cuts happily marched 2.24→2.26 from the wrong base —
+        // the tags always knew better.
+        let cur = match self.latest_tag_version(&git, &base).await {
+            Some(tagged) if tagged > manifest_ver => tagged,
+            _ => manifest_ver,
         };
         let next = cur.bumped(bump);
         let branch = format!("release/v{next}");
@@ -115,6 +124,28 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
     /// The commit subjects on `origin/<base>` since the last `v*` tag —
     /// everything on the branch, for a first release. `None` when git could
     /// not answer: the cut waits rather than guessing a range.
+    /// The highest version any `v*` tag reachable from `origin/<base>` names,
+    /// or `None` for an untagged repo. The floor every cut bumps from — a
+    /// rewound Cargo.toml must never produce a version the tags already passed.
+    async fn latest_tag_version(
+        &self,
+        git: &std::sync::Arc<dyn crate::ports::outbound::GitPort>,
+        base: &str,
+    ) -> Option<SemVer> {
+        let (ok, out) = git
+            .raw(
+                &self.work_dir,
+                &["tag", "--merged", &format!("origin/{base}"), "--list", "v*"],
+            )
+            .await;
+        if !ok {
+            return None;
+        }
+        out.lines()
+            .filter_map(|l| SemVer::parse(l.trim().trim_start_matches('v')).ok())
+            .max()
+    }
+
     async fn subjects_since_last_tag(
         &self,
         git: &std::sync::Arc<dyn crate::ports::outbound::GitPort>,
