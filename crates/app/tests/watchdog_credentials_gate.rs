@@ -199,17 +199,20 @@ fn repo_root() -> PathBuf {
         .unwrap()
 }
 
-/// Every watchdog script, read from disk. `None` when this checkout has no
-/// `.cox-watchdog/` directory — the scripts are deploy-local runtime tooling,
-/// deliberately untracked, so a clean checkout has nothing to scan.
+/// Every watchdog script on this machine, read from disk. `None` when this
+/// checkout has no `.cox-watchdog/` directory — the scripts are deploy-local,
+/// deliberately untracked runtime tooling, so a clean checkout has nothing to
+/// scan. `Some` may still be empty when the directory exists but holds no
+/// Python scripts, which stays suspicious.
 fn watchdog_scripts() -> Option<Vec<(String, String)>> {
     let dir = repo_root().join(".cox-watchdog");
-    if !dir.is_dir() {
-        return None;
-    }
+    let entries = match fs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
+        Err(e) => panic!("cannot list {}: {e}", dir.display()),
+    };
     let mut found = Vec::new();
-    for entry in fs::read_dir(&dir).unwrap_or_else(|e| panic!("cannot list {}: {e}", dir.display()))
-    {
+    for entry in entries {
         let p = entry.unwrap().path();
         let name = p.file_name().unwrap().to_string_lossy().into_owned();
         if Path::new(&name)
@@ -226,14 +229,15 @@ fn watchdog_scripts() -> Option<Vec<(String, String)>> {
 
 #[test]
 fn no_datastore_credential_is_inlined_in_watchdog_scripts() {
-    // `.cox-watchdog/` is untracked deploy-local tooling; a clean checkout has
-    // none, and the gate must not fail on their absence.
+    // `.cox-watchdog/` is untracked deploy-local tooling, so its absence is a
+    // legitimate state, not a broken gate — and the gate must not fail on it.
     let Some(scripts) = watchdog_scripts() else {
         return;
     };
     assert!(
         !scripts.is_empty(),
-        "no .cox-watchdog scripts found — the gate saw nothing and cannot vouch"
+        "a .cox-watchdog directory exists but holds no scripts — the gate saw \
+         nothing and cannot vouch"
     );
     let leaks = scan(&scripts);
     assert!(
