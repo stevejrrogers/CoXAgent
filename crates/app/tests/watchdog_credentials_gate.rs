@@ -35,7 +35,13 @@
 //! `scan` is pure; the synthetic cases at the bottom replay the exact pre-fix
 //! code shapes (with stand-in literals, so the real values are not recommitted)
 //! to prove the guard fails on the unfixed state, and the whole-tree case runs
-//! it against the live scripts.
+//! it against the live scripts when they are present.
+//!
+//! The scripts are deploy-local runtime tooling: `.cox-watchdog/` is
+//! deliberately untracked (the repo-hygiene gate rejects it as runtime junk),
+//! so a clean checkout has no live scripts to scan. The whole-tree case is
+//! therefore conditional on the directory existing; the synthetic cases are
+//! the regression coverage that always runs.
 
 #![allow(clippy::unwrap_used)]
 
@@ -193,9 +199,14 @@ fn repo_root() -> PathBuf {
         .unwrap()
 }
 
-/// Every tracked watchdog script, read from disk.
-fn watchdog_scripts() -> Vec<(String, String)> {
+/// Every watchdog script, read from disk. `None` when this checkout has no
+/// `.cox-watchdog/` directory — the scripts are deploy-local runtime tooling,
+/// deliberately untracked, so a clean checkout has nothing to scan.
+fn watchdog_scripts() -> Option<Vec<(String, String)>> {
     let dir = repo_root().join(".cox-watchdog");
+    if !dir.is_dir() {
+        return None;
+    }
     let mut found = Vec::new();
     for entry in fs::read_dir(&dir).unwrap_or_else(|e| panic!("cannot list {}: {e}", dir.display()))
     {
@@ -210,12 +221,16 @@ fn watchdog_scripts() -> Vec<(String, String)> {
         }
     }
     found.sort();
-    found
+    Some(found)
 }
 
 #[test]
 fn no_datastore_credential_is_inlined_in_watchdog_scripts() {
-    let scripts = watchdog_scripts();
+    // `.cox-watchdog/` is untracked deploy-local tooling; a clean checkout has
+    // none, and the gate must not fail on their absence.
+    let Some(scripts) = watchdog_scripts() else {
+        return;
+    };
     assert!(
         !scripts.is_empty(),
         "no .cox-watchdog scripts found — the gate saw nothing and cannot vouch"
