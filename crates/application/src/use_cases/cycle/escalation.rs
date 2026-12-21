@@ -331,12 +331,12 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
                     continue;
                 };
                 match t.status() {
-                    Status::OnHold if !live_parents.contains(id) => {
-                        if t.transition_to(coxagent_domain::Role::Sm, Status::Pending)
-                            .is_ok()
-                        {
-                            nudged.push(format!("{id} resumed from hold"));
-                        }
+                    Status::OnHold
+                        if !live_parents.contains(id)
+                            && t.transition_to(coxagent_domain::Role::Sm, Status::Pending)
+                                .is_ok() =>
+                    {
+                        nudged.push(format!("{id} resumed from hold"));
                     }
                     Status::Open | Status::Pending | Status::Ready
                         if t.priority() != coxagent_domain::Priority::High

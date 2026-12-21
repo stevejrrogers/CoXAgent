@@ -1342,7 +1342,6 @@ async function createWebhook(){
 async function revokeWebhook(token){
   try{await fetch("/api/chat/webhooks/"+encodeURIComponent(token),{method:"DELETE"});loadWebhooks();}catch(e){}
 }
-function copyText(t){navigator.clipboard.writeText(t).then(()=>toasty("Copied","ok")).catch(()=>{});}
 // Render a message body with Slack-style formatting: fenced/inline code,
 // **bold**, *italic*, links, and @mentions. HTML is escaped; code is verbatim.
 function formatMsg(raw){
@@ -2589,8 +2588,6 @@ async function loadSettings(){
     <div class="set-footer"><button class="save" onclick="saveSettings()"><i class="ti ti-device-floppy"></i> Save changes</button><span id="save-note"></span><span class="set-foothint">Engine &amp; model changes apply on the next cycle — no restart</span></div>`;
   renderApprovalPolicy(); // CXA-F303: fill the "what the gate learned" panel
   setSetTab(window._setTab==="workspace"?"engines":(window._setTab||"engines"));}
-function copyText(btn,text){navigator.clipboard&&navigator.clipboard.writeText(text);
-  const old=btn.innerHTML;btn.innerHTML='<i class="ti ti-check"></i>';setTimeout(()=>{btn.innerHTML=old;},1200);}
 // "Act as account" — a <select> of detected `gh auth status` accounts when
 // the CLI is present and signed in (with a "Default = active login" option),
 // falling back to a free-text input when nothing was detected. A configured
