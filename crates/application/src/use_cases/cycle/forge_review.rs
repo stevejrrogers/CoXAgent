@@ -1007,15 +1007,22 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
         out.split_whitespace().next().unwrap_or("").to_owned()
     }
 
-    /// Whether this PR already got a request-changes at exactly this head —
-    /// nothing new to judge until the DEV pushes. Reads the persisted reviews
+    /// Whether this PR already carries a verdict at exactly this head —
+    /// nothing new to judge until someone pushes. Reads the persisted reviews
     /// from the hub over HTTP (the runner never writes the shared DB directly).
     pub(super) async fn already_reviewed_at(&self, number: u64, head_sha: &str) -> bool {
         if head_sha.is_empty() {
             return false;
         }
+        // ANY real verdict at this exact head dedups, approve included: an
+        // approved PR stuck behind a hold / red CI / the open-PR cap sat in
+        // the 90s review loop being re-judged at a frozen head every pass —
+        // the single largest engine-spend line (SA: 7,316 runs, $553). The
+        // merge path acts on the RECORDED verdict; re-rendering it buys
+        // nothing. A new push moves the head and reopens review. The
+        // "parked_no_verdict" marker is not a verdict and keeps its own guard.
         self.reporter().fetch_reviews().await.iter().any(|r| {
-            r.number == number && r.decision == "request_changes" && r.head_sha == head_sha
+            r.number == number && r.decision != "parked_no_verdict" && r.head_sha == head_sha
         })
     }
 
