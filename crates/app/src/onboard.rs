@@ -518,6 +518,16 @@ pub async fn greenfield<S: StateStorePort + 'static>(
         |a| a.to_uppercase(),
     );
     existing.alias = alias.clone();
+    // The name the user typed IS the project's name. It used to be dropped
+    // here, so every greenfield project rendered as "ALIAS project" in the
+    // dashboard (builders falls back exactly that way when display_name is
+    // unset).
+    if existing.display_name.is_none() {
+        let trimmed = name.trim();
+        if !trimmed.is_empty() {
+            existing.display_name = Some(trimmed.to_owned());
+        }
+    }
     store.save(&existing).await?;
 
     // Workspace root is the parent of the state dir (or the state dir itself).
@@ -526,6 +536,20 @@ pub async fn greenfield<S: StateStorePort + 'static>(
     if !config_path.exists() {
         let json = serde_json::to_string_pretty(&Config::default())?;
         std::fs::write(&config_path, json)?;
+    }
+    // A greenfield codebase starts as a REAL repository: without `git init`
+    // every later commit_for_ticket silently no-ops and the project can never
+    // reach a PR — the walking skeleton built, nothing ever landed. The
+    // branch name matches the config default so the first push needs no
+    // rename. Remote/credentials stay a human step (first-PR checklist).
+    let codebase = root.join("codebase");
+    if codebase.is_dir() && !codebase.join(".git").exists() {
+        let _ = std::process::Command::new("git")
+            .args(["init", "-b", "main"])
+            .current_dir(&codebase)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
     }
 
     let context_path = state_dir.join("project_context.md");
@@ -664,6 +688,13 @@ pub async fn brownfield<S: StateStorePort + 'static>(
             cfg.git.enabled = true;
             cfg.git.provider = provider;
             cfg.git.repo = repo;
+            // The import modal promises "agents can push/PR immediately" —
+            // honour it. With a detected remote, opening PRs is the whole
+            // point of adopting the repo; leaving auto_pr off meant finished
+            // work piled up on local branches until someone found the toggle.
+            // Review/merge automation stays at its defaults: opening a PR is
+            // reversible, merging is a policy decision.
+            cfg.git.auto_pr = true;
         }
         std::fs::write(&config_path, serde_json::to_string_pretty(&cfg)?)?;
     }

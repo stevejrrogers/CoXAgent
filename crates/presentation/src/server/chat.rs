@@ -124,8 +124,9 @@ pub(super) async fn chat_post_ep(
                 .ok()
                 .and_then(|t| serde_json::from_str::<Config>(&t).ok())
                 .unwrap_or_default();
+            let onboard_fns = super::chat_onboard::chat_project_fns(&app);
             tokio::spawn(async move {
-                let uc = coxagent_application::use_cases::RunChatReplyUseCase::new(
+                let mut uc = coxagent_application::use_cases::RunChatReplyUseCase::new(
                     Arc::clone(&p2.store),
                     Arc::clone(&p2.engine),
                     p2.work_dir.clone(),
@@ -136,6 +137,11 @@ pub(super) async fn chat_post_ep(
                 .with_reply_channel(Some(reply_channel))
                 .with_actor_role(actor_role)
                 .with_attachments(atts_for_engine);
+                // Chat-driven onboarding (ACTION: new_project / import) — the
+                // prompt has advertised these; the hub finally installs them.
+                if let Some((newp, imp)) = onboard_fns {
+                    uc = uc.with_new_project_fn(newp).with_import_project_fn(imp);
+                }
                 // Box::pin: the use-case future grew past clippy's 16 KB
                 // large-future limit when the governance ledger joined
                 // ProjectState (CXA-F230) — same future, just heap-pinned.
@@ -1266,6 +1272,10 @@ pub(super) async fn chat_reply_ep(
     )
     .with_files(p.files.clone())
     .with_actor_role(actor_role);
+    // Chat-driven onboarding here too — both chat doors offer the same team.
+    if let Some((newp, imp)) = super::chat_onboard::chat_project_fns(&app) {
+        uc = uc.with_new_project_fn(newp).with_import_project_fn(imp);
+    }
     if let Some(d) = &p.deploy {
         uc = uc
             .with_deploy(Arc::clone(d))

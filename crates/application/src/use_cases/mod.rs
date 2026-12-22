@@ -106,7 +106,7 @@ pub use repro_url::{
 };
 pub use restore::{RestoreOutcome, RestoreRequest, RestoreWorkspaceUseCase};
 pub use run_ba::RunBaUseCase;
-pub use run_chat_reply::RunChatReplyUseCase;
+pub use run_chat_reply::{ImportProjectFn, NewProjectFn, RunChatReplyUseCase};
 pub use run_design_system::RunDesignSystemUseCase;
 pub use run_dev::{DevMode, RunDevUseCase};
 pub use run_discussion::{DiscussionOutcome, RunDiscussionUseCase};

@@ -130,6 +130,7 @@ pub fn run_preflight(snapshot: &PreflightSnapshot) -> PreflightReport {
             items.extend(host_items(config.deploy.host_port, snapshot));
             items.push(auth_item(snapshot));
             items.extend(deploy_items(config.deploy.enabled, snapshot));
+            items.push(pr_path_item(&config));
         }
         Err(err) => {
             // Fail closed: name the field, refuse to evaluate anything that
@@ -166,6 +167,51 @@ pub fn run_preflight(snapshot: &PreflightSnapshot) -> PreflightReport {
         items,
         blocking,
     }
+}
+
+/// The first-PR path: can finished work actually LEAVE this project? The
+/// panel used to check Docker and binaries while the real blocker — no git,
+/// no repo slug, auto_pr off — stayed invisible, so "ready to go" coexisted
+/// with a project that could never open a PR. Warn, don't block: a
+/// deliberately local-only project is a valid posture, just a named one.
+fn pr_path_item(config: &Config) -> PreflightItem {
+    if !config.git.enabled {
+        return PreflightItem::new(
+            "pr_path",
+            "PR path",
+            "warn",
+            "git is disabled — agents will build and commit nothing; work cannot \
+             become a PR (Settings → Git)"
+                .to_owned(),
+        );
+    }
+    if config.git.repo.trim().is_empty() {
+        return PreflightItem::new(
+            "pr_path",
+            "PR path",
+            "warn",
+            "git is on but no repo slug is configured — pushes have no destination"
+                .to_owned(),
+        );
+    }
+    if !config.git.auto_pr {
+        return PreflightItem::new(
+            "pr_path",
+            "PR path",
+            "warn",
+            format!(
+                "repo {} is connected but auto_pr is OFF — finished branches pile \
+                 up unopened until a human toggles it",
+                config.git.repo
+            ),
+        );
+    }
+    PreflightItem::new(
+        "pr_path",
+        "PR path",
+        "ok",
+        format!("git on · repo {} · auto_pr on", config.git.repo),
+    )
 }
 
 /// The config line item. No file at all is a designed posture (defaults), but
