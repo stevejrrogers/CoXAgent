@@ -452,6 +452,12 @@ pub(super) async fn syschat_send_ep(
         .unwrap_or_else(|| coxagent_application::GENERAL_CHANNEL.to_owned());
     // A project sub-channel writes into that project's own chat, so a human
     // reply lands where the agents are already talking.
+    // Deterministic onboarding commands (/add, /new) — handled before any
+    // engine involvement, so a fresh install with no signed-in LLM can still
+    // adopt its first codebase from the chat box.
+    if super::chat_onboard::handle_onboard_command(&app, &user, body, &channel).await {
+        return Json(serde_json::json!({ "ok": true })).into_response();
+    }
     {
         let ctx = app.chat_context().await;
         let ids: Vec<String> = ctx.projects.iter().map(|p| p.id.clone()).collect();

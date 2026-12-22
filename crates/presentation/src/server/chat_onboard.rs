@@ -101,3 +101,110 @@ pub(super) fn chat_project_fns(app: &AppState) -> Option<(NewProjectFn, ImportPr
 
     Some((new_project, import_project))
 }
+
+/// Deterministic `/add` chat command — zero LLM, so it works on a fresh
+/// install before any engine is signed in. Returns `true` when the message
+/// was an onboarding command and has been fully handled (persisted + replied).
+///
+/// Forms:
+///   /add                          → usage help
+///   /add <path-or-git-url>        → import; name derived from the last segment
+///   /add <src> :: Name            → explicit display name
+///   /add <src> :: Name :: ALIAS   → explicit ticket alias too
+///   /new <Name> [:: ALIAS]        → greenfield project
+pub(super) async fn handle_onboard_command(
+    app: &AppState,
+    user: &str,
+    body: &str,
+    channel: &str,
+) -> bool {
+    let trimmed = body.trim();
+    let (is_add, rest) = if let Some(r) = trimmed.strip_prefix("/add") {
+        (true, r)
+    } else if let Some(r) = trimmed.strip_prefix("/new") {
+        (false, r)
+    } else {
+        return false;
+    };
+    if !rest.is_empty() && !rest.starts_with(' ') {
+        return false; // "/additional" is not our command
+    }
+    // Echo the command into the channel so the transcript reads as a dialog.
+    let _ = super::chat::deliver_syschat(app, user, trimmed, channel, Vec::new()).await;
+    let reply = |app: &AppState, text: String, channel: String| {
+        let app = app.clone();
+        async move {
+            let _ = super::chat::deliver_syschat(&app, "SYSTEM", &text, &channel, Vec::new()).await;
+        }
+    };
+
+    let Some((new_project, import_project)) = chat_project_fns(app) else {
+        reply(
+            app,
+            "Onboarding needs hub mode (no project factory here).".to_owned(),
+            channel.to_owned(),
+        )
+        .await;
+        return true;
+    };
+
+    let args = rest.trim();
+    if args.is_empty() {
+        reply(
+            app,
+            "Usage: `/add <path-or-git-url> [:: Name [:: ALIAS]]` to adopt a \
+             codebase, or `/new <Name> [:: ALIAS]` for a fresh project. Works \
+             without any AI engine — detection and config are deterministic."
+                .to_owned(),
+            channel.to_owned(),
+        )
+        .await;
+        return true;
+    }
+
+    let parts: Vec<&str> = args.splitn(3, "::").map(str::trim).collect();
+    let outcome = if is_add {
+        let src = parts.first().copied().unwrap_or_default().to_owned();
+        // Default the name to the last path/URL segment — the user already
+        // named their project when they named the folder or repo.
+        let derived = src
+            .trim_end_matches('/')
+            .trim_end_matches(".git")
+            .rsplit(['/', ':'])
+            .next()
+            .unwrap_or("project")
+            .to_owned();
+        let name = parts
+            .get(1)
+            .copied()
+            .filter(|s| !s.is_empty())
+            .map_or(derived, str::to_owned);
+        let alias = parts
+            .get(2)
+            .copied()
+            .map(str::to_owned)
+            .filter(|s| !s.is_empty());
+        // Called directly on the worker thread: the callback brings its own
+        // block_in_place bridge (a spawn_blocking thread would panic there).
+        import_project(src, name, alias)
+    } else {
+        let name = parts.first().copied().unwrap_or_default().to_owned();
+        let alias = parts
+            .get(1)
+            .copied()
+            .map(str::to_owned)
+            .filter(|s| !s.is_empty());
+        if name.is_empty() {
+            Err("Usage: /new <Name> [:: ALIAS]".to_owned())
+        } else {
+            new_project(name, alias)
+        }
+    };
+
+    let text = match outcome {
+        Ok(msg) => msg,
+        Err(e) => format!("❌ {e}"),
+    };
+    reply(app, text, channel.to_owned()).await;
+    true
+}
