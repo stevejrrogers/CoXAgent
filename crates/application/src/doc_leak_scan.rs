@@ -69,7 +69,7 @@ pub fn is_scanned_path(path: &str) -> bool {
 /// Value vocabulary that marks a string as documentation shorthand rather than
 /// a live secret. Mirrors the convention CXA-B030 left behind (`change-me-…`)
 /// and the reserved words the security sweep already honours.
-const PLACEHOLDER_WORDS: [&str; 14] = [
+pub(crate) const PLACEHOLDER_WORDS: [&str; 14] = [
     "pass",
     "password",
     "passwd",

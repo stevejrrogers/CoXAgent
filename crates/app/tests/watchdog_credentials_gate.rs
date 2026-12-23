@@ -35,7 +35,13 @@
 //! `scan` is pure; the synthetic cases at the bottom replay the exact pre-fix
 //! code shapes (with stand-in literals, so the real values are not recommitted)
 //! to prove the guard fails on the unfixed state, and the whole-tree case runs
-//! it against the live scripts.
+//! it against the live scripts when they are present.
+//!
+//! The scripts are deploy-local runtime tooling: `.cox-watchdog/` is
+//! deliberately untracked (the repo-hygiene gate rejects it as runtime junk),
+//! so a clean checkout has no live scripts to scan. The whole-tree case is
+//! therefore conditional on the directory existing; the synthetic cases are
+//! the regression coverage that always runs.
 
 #![allow(clippy::unwrap_used)]
 
@@ -193,12 +199,11 @@ fn repo_root() -> PathBuf {
         .unwrap()
 }
 
-/// Every watchdog script on this machine, read from disk.
-///
-/// `.cox-watchdog/` is machine-local runtime tooling and is deliberately not
-/// tracked (see `no_runtime_junk_is_tracked`), so a clean checkout has none.
-/// `None` is that legitimate state; `Some` may still be empty when the
-/// directory exists but has no Python scripts, which stays suspicious.
+/// Every watchdog script on this machine, read from disk. `None` when this
+/// checkout has no `.cox-watchdog/` directory — the scripts are deploy-local,
+/// deliberately untracked runtime tooling, so a clean checkout has nothing to
+/// scan. `Some` may still be empty when the directory exists but holds no
+/// Python scripts, which stays suspicious.
 fn watchdog_scripts() -> Option<Vec<(String, String)>> {
     let dir = repo_root().join(".cox-watchdog");
     let entries = match fs::read_dir(&dir) {
@@ -224,8 +229,8 @@ fn watchdog_scripts() -> Option<Vec<(String, String)>> {
 
 #[test]
 fn no_datastore_credential_is_inlined_in_watchdog_scripts() {
-    // `.cox-watchdog/` is machine-local runtime tooling and is deliberately
-    // untracked, so its absence is a legitimate state, not a broken gate.
+    // `.cox-watchdog/` is untracked deploy-local tooling, so its absence is a
+    // legitimate state, not a broken gate — and the gate must not fail on it.
     let Some(scripts) = watchdog_scripts() else {
         return;
     };
