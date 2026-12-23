@@ -190,6 +190,10 @@ pub struct RunCycleUseCase<S: StateStorePort, E: AgentEnginePort> {
     /// true). Worker slots co-located with a primary runner set false — see
     /// the election comment in `run_cycle`.
     leader_election: bool,
+    /// Known project aliases → their repository slugs (hub-wide), for the
+    /// project-boundary gate (SPEC Phase A2). Empty outside hub mode: the
+    /// gate stays dormant rather than guessing.
+    alias_repos: std::collections::HashMap<String, String>,
     /// Per-phase wall-clock tracker: `report()` marks each phase switch, the
     /// scorecard drains the totals at cycle end. `(current phase, since)` plus
     /// accumulated seconds per phase label.
@@ -255,6 +259,7 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
             pause_check: None,
             service: None,
             leader_election: true,
+            alias_repos: std::collections::HashMap::new(),
             phase_track: Mutex::new((None, std::collections::BTreeMap::new())),
             worker: String::new(),
             caps: crate::ports::outbound::WorkerCaps::default(),
@@ -1487,6 +1492,13 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
             .file_name()
             .and_then(|n| n.to_str())
             .is_some_and(|n| n.contains("-slot-"))
+    }
+
+    /// Hub-wide alias→repo map for the project-boundary gate (Phase A2).
+    #[must_use]
+    pub fn with_alias_repos(mut self, map: std::collections::HashMap<String, String>) -> Self {
+        self.alias_repos = map;
+        self
     }
 
     /// Turn leader-lease competition off for co-located worker slots.

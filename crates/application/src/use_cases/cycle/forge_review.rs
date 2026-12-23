@@ -549,6 +549,27 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
                     }
                 }
             }
+            // Project-boundary gate (SPEC Phase A2): a ticket's PR must land
+            // in that ticket's project repository. Deterministic, pre-engine.
+            if let Some(tref) = crate::use_cases::merge_policy::ticket_id_in(&pr.head)
+                .or_else(|| crate::use_cases::merge_policy::ticket_id_in(&pr.title))
+            {
+                if let Some(reason) = crate::project_boundary::boundary_refusal(
+                    &self.config.git.repo,
+                    &tref,
+                    &self.alias_repos,
+                ) {
+                    let _ = forge.request_changes(pr.number, &reason).await;
+                    self.record_review(pr.number, "request_changes", &reason, &head_sha)
+                        .await;
+                    self.log_git(&format!(
+                        "SA blocked PR #{}: project-boundary gate ({tref})",
+                        pr.number
+                    ))
+                    .await;
+                    continue;
+                }
+            }
             // Two open PRs solving the same ticket is a race, not twice the
             // work: whichever lands first leaves the other conflicting or
             // fixing it twice. Where the winner PROVABLY covers the loser, the
