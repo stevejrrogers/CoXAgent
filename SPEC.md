@@ -92,9 +92,9 @@ Gates size/junk/js-scope; dọn version rewind (2.23→2.38, release_cut self-he
 ### Phase T1 — Onboarding hội thoại, phần 0-LLM ✅ (2026-12-23)
 `/add`/`/new` deterministic; greenfield git init; display_name; auto_pr khi import có remote; preflight PR-path. Test sống trên hub thật (project `dem`, đã dọn).
 
-### Phase A — Trust gates 🔶 (kế tiếp, làm theo thứ tự A1→A3)
-- **A1 · SEC-diff gate** (F-05): reviewer từ chối PR nhãn SEC có diff rỗng/lạc đề; test với 2 case thật (#892 rỗng, #895 lạc đề) làm fixture.
-  **Hoàn thành khi:** tái hiện #892 trên fixture ⇒ verdict từ chối kèm lý do nêu bề mặt thiếu; PR SEC thật (xóa secret) vẫn qua.
+### Phase A — Trust gates 🔶 (A1 ✅ · tiếp A2→A3)
+- **A1 · SEC-diff gate** (F-05) ✅ 2026-12-23: `sec_diff_gate.rs` thuần + cắm trước engine trong review loop (từ chối = 0 token). Fixture là chính #892 (diff rỗng) và #895 (lạc đề); fix thật chạm path finding nêu thì qua; finding không nêu path chỉ áp luật diff-rỗng.
+  **Hoàn thành khi:** tái hiện #892 trên fixture ⇒ verdict từ chối kèm lý do nêu bề mặt thiếu; PR SEC thật (xóa secret) vẫn qua. — đạt, 5 test.
 - **A2 · Project-boundary gate** (F-06): diff của ticket `XXX-*` chạm ngoài work_dir + services[] của project ⇒ request-changes nêu đường vi phạm.
   **Hoàn thành khi:** fixture mô phỏng MYP-vào-hub bị chặn; ticket hub chạm hub qua bình thường.
 - **A3 · Delivery integrity** (F-04, COX-F206 — un-park): review prompt nhận AC, trả per-AC; verdict PARTIAL giữ ticket mở + auto-file ticket nối liệt kê AC thiếu; nhãn lệch ruột ⇒ request-changes.

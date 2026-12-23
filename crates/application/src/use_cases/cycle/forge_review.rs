@@ -519,6 +519,36 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
                 .await;
                 continue;
             }
+            // SEC-diff gate (SPEC Phase A1): a PR claiming security work must
+            // touch the flagged surface. Empty SEC diffs merged as #892/#893
+            // and unrelated work shipped under a SEC title as #895 — each made
+            // the audit trail report a fix that never happened. Deterministic,
+            // runs BEFORE the engine, so a refused PR costs zero tokens.
+            {
+                let ticket_ref = crate::use_cases::merge_policy::ticket_id_in(&pr.head)
+                    .or_else(|| crate::use_cases::merge_policy::ticket_id_in(&pr.title));
+                if crate::sec_diff_gate::is_sec_claim(ticket_ref.as_deref(), &pr.title) {
+                    let ticket_text = match (&ticket_ref, self.store.load().await) {
+                        (Some(id), Ok(s)) => s
+                            .tickets
+                            .iter()
+                            .find(|t| t.id().as_str() == id)
+                            .map(|t| format!("{} {}", t.title(), t.description()))
+                            .unwrap_or_default(),
+                        _ => String::new(),
+                    };
+                    if let Some(reason) =
+                        crate::sec_diff_gate::sec_diff_refusal(&ticket_text, &diff)
+                    {
+                        let _ = forge.request_changes(pr.number, &reason).await;
+                        self.record_review(pr.number, "request_changes", &reason, &head_sha)
+                            .await;
+                        self.log_git(&format!("SA blocked PR #{}: SEC-diff gate", pr.number))
+                            .await;
+                        continue;
+                    }
+                }
+            }
             // Two open PRs solving the same ticket is a race, not twice the
             // work: whichever lands first leaves the other conflicting or
             // fixing it twice. Where the winner PROVABLY covers the loser, the
