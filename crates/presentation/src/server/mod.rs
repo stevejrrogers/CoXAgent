@@ -43,6 +43,7 @@ mod background;
 mod broken_projects;
 mod channels;
 mod chat;
+mod chat_onboard;
 mod claims;
 mod comments;
 mod deps;
