@@ -34,10 +34,10 @@ pub fn ticket_alias(ticket_ref: &str) -> Option<&str> {
 /// repository is NOT `this_repo`. `alias_repos` maps each known project
 /// alias (uppercase) to its configured repository slug.
 #[must_use]
-pub fn boundary_refusal(
+pub fn boundary_refusal<S: std::hash::BuildHasher>(
     this_repo: &str,
     ticket_ref: &str,
-    alias_repos: &HashMap<String, String>,
+    alias_repos: &HashMap<String, String, S>,
 ) -> Option<String> {
     let alias = ticket_alias(ticket_ref)?;
     let owner_repo = alias_repos.get(&alias.to_uppercase())?;
