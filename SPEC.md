@@ -116,8 +116,8 @@ Gates size/junk/js-scope; dọn version rewind (2.23→2.38, release_cut self-he
 Qwen2.5-0.5B-Instruct Q4 (~350 MB) chạy trong Harxes; nhiệm vụ duy nhất: intent + slot (add/new/hỏi đáp điều hướng) rồi giao cho đường deterministic; engine thật đảm nhận phần cần não.
 **Hoàn thành khi:** máy chưa login engine nào, gõ "quản lý giúp repo ~/code/foo nhé" ⇒ project ra đời; câu ngoài phạm vi ⇒ trả lời "cần engine, bấm đây để login" chứ không bịa.
 
-### Phase E2 — Mobile lane ⬜ (thêm 2026-12-24, sau câu hỏi simulator)
-Agents đã điều khiển được simulator qua shell (simctl/xcodebuild/adb/gradle) và F3 check-AC chạy được trên simulator ngay. First-class cần: (1) `test_command()` nhận diện repo mobile (*.xcodeproj/Package.swift → xcodebuild test; gradlew → connectedAndroidTest); (2) adapter Screenshot cho simulator (`simctl io booted screenshot` / `adb exec-out screencap`) để golden-gate áp lên màn hình app; (3) TEST role launch + đọc accessibility tree.
+### Phase E2 — Mobile lane 🔶 (thêm 2026-12-24, sau câu hỏi simulator)
+Agents đã điều khiển được simulator qua shell (simctl/xcodebuild/adb/gradle) và F3 check-AC chạy được trên simulator ngay. First-class cần: (1) ✅ 2026-12-24 `mobile_tests.rs`: gate test nhận diện repo iOS/Android ở root, `ios/`, `android/` và chạy cả hai suite (xcodebuild test trên simulator, swift test, gradlew test). Chỉ chạy scheme có test và khi máy có simulator/SDK; thiếu thì bỏ qua kèm cảnh báo. Android mới chạy unit test JVM; test trên emulator thì ticket tự khai `check:`; (2) adapter Screenshot cho simulator (`simctl io booted screenshot` / `adb exec-out screencap`) để golden-gate áp lên màn hình app; (3) TEST role launch + đọc accessibility tree.
 
 ### Phase E — Multi-repo hoàn chỉnh ⬜ (F-11, spec CXA-F420 có sẵn)
 Per-service forge + PR đúng repo; thêm service không restart; scan service ngay trong `/add` khi phát hiện monorepo/nhiều remote.
