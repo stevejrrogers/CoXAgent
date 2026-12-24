@@ -900,6 +900,17 @@ async fn workspace_control(
     }
 }
 
+/// The desired-state key (`account@host`) of whoever owns the current run,
+/// from the runner snapshot — the identity auto-resume will look up at boot.
+fn run_owner_key(runner: &coxagent_application::use_cases::RunnerHandle) -> Option<String> {
+    let s = runner.snapshot();
+    match (s.operator, s.host) {
+        (Some(a), Some(h)) => Some(format!("{a}@{h}")),
+        (Some(a), None) => Some(a),
+        _ => None,
+    }
+}
+
 pub(super) async fn control_ep(
     State(app): State<AppState>,
     Path((pid, action)): Path<(String, String)>,
@@ -989,11 +1000,25 @@ pub(super) async fn control_ep(
         "pause" => {
             p.runner.pause();
             let _ = p.store.set_desired(&operator, false).await;
+            // The ownership gate lets an admin pause someone ELSE's run — then
+            // the RUN OWNER's persisted intent must clear too, or the next hub
+            // boot auto-resumes the very run a human just stopped (oneteam
+            // came back from the dead 2 minutes after a root pause this way).
+            if let Some(owner_key) = run_owner_key(&p.runner) {
+                if owner_key != operator {
+                    let _ = p.store.set_desired(&owner_key, false).await;
+                }
+            }
         }
         "step" => p.runner.step(),
         "stop" => {
             p.runner.stop();
             let _ = p.store.set_desired(&operator, false).await;
+            if let Some(owner_key) = run_owner_key(&p.runner) {
+                if owner_key != operator {
+                    let _ = p.store.set_desired(&owner_key, false).await;
+                }
+            }
         }
         other => {
             return (

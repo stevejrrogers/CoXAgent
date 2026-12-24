@@ -164,7 +164,14 @@ pub(super) async fn handle_onboard_command(
 
     let parts: Vec<&str> = args.splitn(3, "::").map(str::trim).collect();
     let outcome = if is_add {
-        let src = parts.first().copied().unwrap_or_default().to_owned();
+        let raw = parts.first().copied().unwrap_or_default();
+        // `~` expands here: the chat box is a shell to the user, and a path
+        // they would type in a terminal must mean the same thing.
+        let src = if let Some(rest) = raw.strip_prefix("~/") {
+            std::env::var("HOME").map_or_else(|_| raw.to_owned(), |h| format!("{h}/{rest}"))
+        } else {
+            raw.to_owned()
+        };
         // Default the name to the last path/URL segment — the user already
         // named their project when they named the folder or repo.
         let derived = src

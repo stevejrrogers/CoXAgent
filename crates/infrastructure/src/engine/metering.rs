@@ -82,6 +82,12 @@ impl<E: AgentEnginePort> AgentEnginePort for MeteringEngine<E> {
                 m.input_tokens += u.input_tokens;
                 m.output_tokens += u.output_tokens;
                 m.runs += 1;
+                if u.cost_usd == 0.0 && u.input_tokens == 0 && u.output_tokens > 0 {
+                    // The engine answered but reported no priceable usage —
+                    // a subscription CLI (Copilot). Count it as unmetered so
+                    // $0 never silently reads as free.
+                    m.unmetered_runs += 1;
+                }
                 *m.by_role.entry(role.clone()).or_default() += u.cost_usd;
                 *m.metered_cost_by_role.entry(role.clone()).or_default() += u.cost_usd;
                 *m.runs_by_role.entry(role).or_default() += 1;
@@ -117,6 +123,12 @@ impl<E: AgentEnginePort> AgentEnginePort for MeteringEngine<E> {
                 m.input_tokens += u.input_tokens;
                 m.output_tokens += u.output_tokens;
                 m.runs += 1;
+                if u.cost_usd == 0.0 && u.input_tokens == 0 && u.output_tokens > 0 {
+                    // The engine answered but reported no priceable usage —
+                    // a subscription CLI (Copilot). Count it as unmetered so
+                    // $0 never silently reads as free.
+                    m.unmetered_runs += 1;
+                }
                 *m.by_role.entry("resume".to_owned()).or_default() += u.cost_usd;
                 *m.metered_cost_by_role
                     .entry("resume".to_owned())

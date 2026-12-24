@@ -13,6 +13,12 @@ pub struct Spend {
     pub input_tokens: u64,
     pub output_tokens: u64,
     pub runs: u64,
+    /// Runs whose engine reports no usable usage telemetry (Copilot's CLI
+    /// gives neither USD nor input tokens). These runs show cost 0 NOT
+    /// because they were free but because they were unmetered — the lava
+    /// test read \$0.00 as "free" until this counter told the truth.
+    #[serde(default)]
+    pub unmetered_runs: u64,
     /// Cost attributed per agent role (e.g. `dev_feature`).
     #[serde(default)]
     pub by_role: std::collections::BTreeMap<String, f64>,
@@ -143,8 +149,13 @@ impl CycleScore {
     pub fn grade_of(shipped: u64, runs: u64, useful: u64, incidents: u64, errors: u64) -> String {
         if incidents > 0 || (runs >= 4 && useful == 0) {
             "D".to_owned()
-        } else if shipped > 0 {
+        } else if shipped > 0 && errors == 0 {
             "A".to_owned()
+        } else if shipped > 0 {
+            // Shipping through a cycle that also errored is not an A: the
+            // lava run graded straight A's while every cycle burned a failed
+            // docker deploy — noise the ship count papered over.
+            "B".to_owned()
         } else if runs > 0 && useful.saturating_mul(2) >= runs && errors == 0 {
             "B".to_owned()
         } else {
