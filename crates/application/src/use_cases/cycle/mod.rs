@@ -57,6 +57,9 @@ pub(super) struct ReviewVerdict {
     decision: String,
     #[serde(default)]
     summary: String,
+    /// Acceptance criteria the diff does NOT deliver (decision "partial").
+    #[serde(default)]
+    ac_unmet: Vec<String>,
 }
 
 /// What happened during one cycle. Rendered for logs and the eventual dashboard.

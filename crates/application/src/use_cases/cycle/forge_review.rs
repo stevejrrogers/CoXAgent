@@ -786,15 +786,57 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
                     }
                 }
             }
-            match self.sa_review(&pr.title, &pr.head, &diff).await {
-                Some((true, summary)) => {
+            // Delivery integrity (A3): fetch the ticket's acceptance criteria
+            // so the reviewer judges the diff against the PROMISE.
+            let acceptance: Vec<String> = {
+                let tref = crate::use_cases::merge_policy::ticket_id_in(&pr.head)
+                    .or_else(|| crate::use_cases::merge_policy::ticket_id_in(&pr.title));
+                match (tref, self.store.load().await) {
+                    (Some(id), Ok(st)) => st
+                        .tickets
+                        .iter()
+                        .find(|t| t.id().as_str() == id)
+                        .map(|t| t.acceptance_criteria().to_vec())
+                        .unwrap_or_default(),
+                    _ => Vec::new(),
+                }
+            };
+            match self.sa_review(&pr.title, &pr.head, &diff, &acceptance).await {
+                Some((true, summary, ac_unmet)) => {
+                    let partial = !ac_unmet.is_empty();
+                    if partial {
+                        // Good code, unkept promise: the diff merges, the
+                        // promise survives as a follow-up ticket (filed after
+                        // a successful merge below). Recorded as "partial" so
+                        // the audit trail never reads a fragment as done.
+                        let list = ac_unmet
+                            .iter()
+                            .map(|a| format!("- {a}"))
+                            .collect::<Vec<_>>()
+                            .join("\n");
+                        let _ = forge
+                            .comment_pr(
+                                pr.number,
+                                &format!(
+                                    "PARTIAL delivery: mergeable, but these acceptance \
+                                     criteria are not delivered by this diff — a follow-up \
+                                     ticket will carry them:\n{list}"
+                                ),
+                            )
+                            .await;
+                    }
                     let _ = crate::ports::outbound::mutate_state(self.store.as_ref(), |s| {
                         s.pr_review_skips.remove(&pr.number);
                         Ok(())
                     })
                     .await;
-                    self.record_review(pr.number, "approve", &summary, &head_sha)
-                        .await;
+                    self.record_review(
+                        pr.number,
+                        if partial { "partial" } else { "approve" },
+                        &summary,
+                        &head_sha,
+                    )
+                    .await;
                     if auto_merge {
                         // Size and blast radius the machine should not decide
                         // alone: a change this large, or one that edits how the
@@ -865,6 +907,9 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
                                 .await;
                                 self.log_git(&format!("SA approved & merged PR #{}", pr.number))
                                     .await;
+                                if partial {
+                                    self.file_partial_followup(&pr.title, &ac_unmet).await;
+                                }
                             }
                             Err(e) => {
                                 self.log_git(&format!("merge PR #{} failed: {e}", pr.number))
@@ -880,7 +925,7 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
                         .await;
                     }
                 }
-                Some((false, comment)) => {
+                Some((false, comment, _)) => {
                     let _ = crate::ports::outbound::mutate_state(self.store.as_ref(), |s| {
                         s.pr_review_skips.remove(&pr.number);
                         Ok(())
@@ -1058,6 +1103,54 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
         out.split_whitespace().next().unwrap_or("").to_owned()
     }
 
+    /// A3: the follow-up ticket a PARTIAL merge leaves behind — the unmet
+    /// acceptance criteria become the new ticket's checklist, so the promise
+    /// outlives the merged fragment instead of silently dying with "done".
+    /// Best-effort: a duplicate refusal means an earlier partial of the same
+    /// theme already filed it, which is exactly right.
+    pub(super) async fn file_partial_followup(&self, pr_title: &str, ac_unmet: &[String]) {
+        let adder =
+            crate::use_cases::AddTicketUseCase::new(std::sync::Arc::clone(&self.store));
+        let title_tail: String = pr_title.chars().take(80).collect();
+        let description = format!(
+            "Filed automatically by the delivery-integrity gate (SPEC A3): \
+             \"{pr_title}\" merged with a PARTIAL verdict — clean code, but the \
+             acceptance criteria below were not delivered by that diff. This \
+             ticket carries the rest of the promise.\n\nUnmet:\n{}",
+            ac_unmet
+                .iter()
+                .map(|a| format!("- {a}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+        let outcome = adder
+            .execute(crate::use_cases::AddTicketInput {
+                ticket_type: coxagent_domain::TicketType::Feature,
+                title: format!("Follow-up (partial delivery): {title_tail}"),
+                description,
+                priority: coxagent_domain::Priority::High,
+                complexity: coxagent_domain::Complexity::Medium,
+                has_ui: false,
+                acceptance_criteria: ac_unmet.iter().take(5).cloned().collect(),
+                goal: None,
+                service_tag: None,
+            })
+            .await;
+        match outcome {
+            Ok(id) => {
+                self.log_git(&format!("partial delivery: follow-up {id} filed"))
+                    .await;
+            }
+            Err(e) => {
+                let msg = e.to_string();
+                if !msg.contains(crate::use_cases::add_ticket::DUPLICATE_REFUSED) {
+                    self.log_git(&format!("partial follow-up not filed: {msg}"))
+                        .await;
+                }
+            }
+        }
+    }
+
     /// Whether this PR already carries a verdict at exactly this head —
     /// nothing new to judge until someone pushes. Reads the persisted reviews
     /// from the hub over HTTP (the runner never writes the shared DB directly).
@@ -1189,7 +1282,8 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
         title: &str,
         head: &str,
         diff: &str,
-    ) -> Option<(bool, String)> {
+        acceptance: &[String],
+    ) -> Option<(bool, String, Vec<String>)> {
         use coxagent_domain::Role;
         let _ = self.config.engine.resolve(Role::Sa);
         // Cap the diff so a huge PR doesn't blow the prompt budget. With the
@@ -1205,6 +1299,29 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
         // Call-graph impact: functions this diff touches, and who calls them —
         // so the reviewer checks the change doesn't break existing callers.
         let impact = self.diff_impact(diff).await;
+        // Delivery integrity (SPEC Phase A3): the review judges the diff
+        // against the ticket's PROMISE, not just its code. Skeleton PRs
+        // (CXA-F011 types-only, CXA-F013 one icon under a full-feature title)
+        // merged as done because nobody compared the diff to the acceptance
+        // criteria. "partial" keeps good code mergeable while the unmet
+        // promise is spelled out and survives as a follow-up ticket.
+        let ac_block = if acceptance.is_empty() {
+            String::new()
+        } else {
+            use std::fmt::Write as _;
+            let mut list = String::new();
+            for (i, a) in acceptance.iter().enumerate() {
+                let _ = writeln!(list, "{}. {a}", i + 1);
+            }
+            format!(
+                "\nThe ticket's acceptance criteria — check EACH against the diff:\n{list}\
+                 Decide per criterion. ALL delivered → eligible for approve. Code is \
+                 clean and mergeable but one or more criteria are NOT delivered by this \
+                 diff → decision \"partial\" and list exactly those in ac_unmet (quote \
+                 them verbatim). A title that promises the feature while the diff ships \
+                 a fragment with no callers/wiring is PARTIAL at best, never approve.\n"
+            )
+        };
         let task = format!(
             "You are the SA with full merge authority on this pull request. Do a deep code review \
              for correctness, completeness, safety, and architecture fit. You may APPROVE (which \
@@ -1224,9 +1341,10 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
              and trend, a state change without who/when/why attribution, or a destructive action \
              without a blast-radius confirm is grounds for REQUEST_CHANGES even when the code is \
              correct — name the missing depth items concretely.\n\nPR: {title}\nBranch: {head}\n\nUnified diff:\n```\n\
-             {clipped}\n```\n{impact}\nRespond with ONLY JSON: {{\"decision\": \"approve\" | \
-             \"request_changes\", \"summary\": \"one short paragraph; if request_changes, list the \
-             concrete fixes\"}}.{terse}"
+             {clipped}\n```\n{impact}{ac_block}\nRespond with ONLY JSON: {{\"decision\": \"approve\" | \
+             \"partial\" | \"request_changes\", \"summary\": \"one short paragraph; if \
+             request_changes, list the concrete fixes\", \"ac_unmet\": [\"each acceptance \
+             criterion this diff does NOT deliver — required when decision is partial\"]}}.{terse}"
         );
         let request = AgentRequest {
             role: Role::Sa,
@@ -1245,12 +1363,22 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
         let start = raw.find('{')?;
         let end = raw.rfind('}')?;
         let v: ReviewVerdict = serde_json::from_str(raw.get(start..=end)?).ok()?;
-        let approved = v.decision.eq_ignore_ascii_case("approve");
+        let partial = v.decision.eq_ignore_ascii_case("partial");
+        let approved = v.decision.eq_ignore_ascii_case("approve") || partial;
         let comment = if v.summary.trim().is_empty() {
             "Changes requested by the SA reviewer.".to_owned()
         } else {
             v.summary
         };
-        Some((approved, comment))
+        // A partial verdict without the list is unusable — treat it as the
+        // reviewer naming the whole checklist unmet rather than losing it.
+        let ac_unmet = if partial && v.ac_unmet.is_empty() {
+            acceptance.to_vec()
+        } else if partial {
+            v.ac_unmet
+        } else {
+            Vec::new()
+        };
+        Some((approved, comment, ac_unmet))
     }
 }
