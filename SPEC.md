@@ -53,7 +53,7 @@ Một công ty nhỏ trỏ CoXAgent vào repo của họ, trong 30 phút có PR 
 | F-09 | Dashboard ROI: ticket/ngày, cost/ticket giao được, lead time Ready→PR→merge, breakdown giờ theo stage (COX-F004). |
 | F-10 | Free-text onboarding ("quản lý repo này đi: …") hiểu được bằng model ≤ 500 MB nhúng sẵn (Harxes + gguf), không cần engine ngoài. |
 | F-11 | Service trong project multi-repo mở PR vào ĐÚNG repo của nó; thêm service không cần restart hub. |
-| F-12 | `/add` expand được `~` và báo tiến độ khi clone URL lớn. |
+| F-12 | `/add` expand được `~` ✅ 2026-12-24; báo tiến độ clone còn ⬜. |
 
 ## 3. Yêu cầu phi chức năng
 
@@ -92,7 +92,8 @@ Gates size/junk/js-scope; dọn version rewind (2.23→2.38, release_cut self-he
 ### Phase T1 — Onboarding hội thoại, phần 0-LLM ✅ (2026-12-23)
 `/add`/`/new` deterministic; greenfield git init; display_name; auto_pr khi import có remote; preflight PR-path. Test sống trên hub thật (project `dem`, đã dọn).
 
-### Phase A — Trust gates ✅ (2026-12-23 → 24)
+### Phase A — Trust gates ✅ (2026-12-23 → 24) · A4 bổ sung sau lava-test
+- **A4 · Forge-less containment** ✅ v1 2026-12-24: lava test lộ lỗ — không remote ⇒ không PR ⇒ A1–A3 không chạy, và chính ENGINE tự tay `git commit` nên không code Rust nào đứng giữa được. Cơ chế đúng duy nhất là git hook: onboard (greenfield + import) cài `.git/hooks/pre-commit` deterministic — chặn conflict markers + secret literal (private key / sk- ghp- xox / AKIA / password=). Không đè hook sẵn có. Kèm cùng đợt: spend.unmetered_runs (run Copilot hết giả dạng \$0-miễn-phí), grade A đòi errors==0 (hết A đều kiểu lava), pause/stop clear desired của CHỦ run (hub restart hết dựng project dậy).
 - **A1 · SEC-diff gate** (F-05) ✅ 2026-12-23: `sec_diff_gate.rs` thuần + cắm trước engine trong review loop (từ chối = 0 token). Fixture là chính #892 (diff rỗng) và #895 (lạc đề); fix thật chạm path finding nêu thì qua; finding không nêu path chỉ áp luật diff-rỗng.
   **Hoàn thành khi:** tái hiện #892 trên fixture ⇒ verdict từ chối kèm lý do nêu bề mặt thiếu; PR SEC thật (xóa secret) vẫn qua. — đạt, 5 test.
 - **A2 · Project-boundary gate** (F-06) ✅ 2026-12-23: luật repo-aware trong `project_boundary.rs` — ticket của project có repo KHÁC repo đang review ⇒ request-changes nêu cả hai repo. Chốt khi làm: so theo REPO chứ không theo alias, vì COX + CXA chung một repo là hợp lệ (hai máy một codebase); map thiếu alias ⇒ cho qua, map dựng từ registry hub ngay trong build_project (serve đơn-project ⇒ map rỗng, gate ngủ).

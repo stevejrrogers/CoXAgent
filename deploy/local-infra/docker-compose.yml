@@ -30,6 +30,10 @@ services:
   redis:
     image: redis:7-alpine
     container_name: cox-redis
+    # Auth + loopback-only: the first cox-redis ran open on 0.0.0.0 with no
+    # password for months. The password lives in local-infra/.env (gitignored),
+    # never in this file.
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set in local-infra/.env}"]
     ports:
       - "127.0.0.1:6379:6379"
     restart: unless-stopped

@@ -502,6 +502,29 @@ fn refuse_existing_tickets(state: &ProjectState) -> Result<(), Box<dyn std::erro
     Ok(())
 }
 
+
+/// A4: the deterministic pre-commit gate every onboarded repo gets. Engines
+/// run `git commit` with their own hands, so in a forge-less project this
+/// hook is the only hard stop between a bad diff and main — the lava test
+/// merged its product inside a mislabeled commit with zero review.
+fn install_precommit_hook(repo: &Path) {
+    let hooks = repo.join(".git/hooks");
+    if !hooks.is_dir() {
+        return;
+    }
+    let dst = hooks.join("pre-commit");
+    if dst.exists() {
+        return; // never clobber a repo's own hook
+    }
+    if std::fs::write(&dst, include_str!("onboard_hook.sh")).is_ok() {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let _ = std::fs::set_permissions(&dst, std::fs::Permissions::from_mode(0o755));
+        }
+    }
+}
+
 pub async fn greenfield<S: StateStorePort + 'static>(
     store: &Arc<S>,
     state_dir: &Path,
@@ -551,6 +574,7 @@ pub async fn greenfield<S: StateStorePort + 'static>(
             .stderr(std::process::Stdio::null())
             .status();
     }
+    install_precommit_hook(&codebase);
 
     let context_path = state_dir.join("project_context.md");
     if !context_path.exists() {
@@ -636,6 +660,9 @@ pub async fn brownfield<S: StateStorePort + 'static>(
     // stack to (a) seed governance rules that match reality and (b) draft a real
     // project_context.md instead of an empty template.
     let repo_stats = build_repo_map(codebase).await;
+    // A4: adopted repos get the same deterministic pre-commit stop as
+    // greenfield ones — engines commit with their own hands here too.
+    install_precommit_hook(codebase);
     let (rules, stack_lines) = detect_stack(codebase);
 
     // ── Docker smarts: parse compose, detect running services, avoid clashes ─
