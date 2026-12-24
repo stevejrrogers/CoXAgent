@@ -7,6 +7,7 @@ use crate::error::AppError;
 use crate::parsing::parse_test_output;
 use crate::ports::outbound::{AgentEnginePort, AgentRequest, StateStorePort};
 use crate::prompts;
+use crate::use_cases::qa_scope::{known_block, shipped_block};
 use crate::use_cases::{AddTicketInput, AddTicketUseCase};
 use coxagent_domain::{Role, TicketId, TicketType};
 use std::collections::HashSet;
@@ -62,7 +63,7 @@ impl<S: StateStorePort, E: AgentEnginePort> RunTestUseCase<S, E> {
         let _choice = self.config.engine.resolve(Role::Test);
         let (memory, shipped, knowledge) = match self.store.load().await {
             Ok(s) => {
-                let shipped = shipped_block(&s);
+                let shipped = format!("{}{}", shipped_block(&s), known_block(&s));
                 let knowledge = prompts::knowledge_block(
                     self.files.as_deref(),
                     &s.docs,
@@ -327,39 +328,6 @@ impl<S: StateStorePort, E: AgentEnginePort> RunTestUseCase<S, E> {
         }
         Ok(filed)
     }
-}
-
-/// What just shipped and is awaiting verification, WITH its acceptance
-/// criteria — so TEST verifies the actual contract of each change instead of
-/// poking the app blind. Newest first, bounded.
-#[must_use]
-pub fn shipped_block(state: &crate::state::ProjectState) -> String {
-    use std::fmt::Write as _;
-    let recent: Vec<_> = state
-        .tickets
-        .iter()
-        .rev()
-        .filter(|t| {
-            matches!(
-                t.status(),
-                coxagent_domain::Status::Done | coxagent_domain::Status::Fixed
-            )
-        })
-        .take(6)
-        .collect();
-    if recent.is_empty() {
-        return String::new();
-    }
-    let mut out =
-        String::from("\n\nJUST SHIPPED — verify each against its acceptance criteria first:\n");
-    for t in recent {
-        let _ = writeln!(out, "- {} {}", t.id(), t.title());
-        for c in t.acceptance_criteria() {
-            let cap: String = c.chars().take(160).collect();
-            let _ = writeln!(out, "    AC: {cap}");
-        }
-    }
-    out.chars().take(2500).collect()
 }
 
 /// The QA-provenance record attached when a bug's fix is verified by a PERSON
