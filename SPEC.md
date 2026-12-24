@@ -1,0 +1,146 @@
+# CoXAgent — SPEC
+
+> Phiên bản spec: 1.0 · Cập nhật: 2026-12-23 · Tiến độ chi tiết: dashboard hub + `git log`
+
+Nền tảng đội phần mềm tự hành: một team agent (BA/PO/SM/SA/PD/DEV/TEST/DOCS/reviewer) nhận backlog, tự design → code → test → review → merge → release → docs, người giữ các cổng quyết định. Chạy local-first trên subscription LLM sẵn có của người dùng — không đốt API token theo lượt.
+
+**Claude:** đọc file này và `CLAUDE.md` đầu mỗi phiên. Chỉ làm phase được giao. Có gì chưa rõ thì hỏi trước khi code. Mọi thay đổi hành vi phải kèm test; mọi luật mới phải có gate máy cưỡng chế (xem §4).
+
+---
+
+## Mục lục
+1. Mục tiêu và phạm vi
+2. Yêu cầu chức năng
+3. Yêu cầu phi chức năng
+4. Luật kiến trúc (được gate cưỡng chế)
+5. Các phase và tiêu chí hoàn thành
+6. Quy trình mỗi phase
+7. Câu hỏi còn mở
+
+---
+
+## 1. Mục tiêu và phạm vi
+
+### Mục tiêu
+Một công ty nhỏ trỏ CoXAgent vào repo của họ, trong 30 phút có PR đầu tiên, và sau một sprint tin được con số "done" nó báo — đủ để thay thế cụm Jira + CI babysitter + junior maintenance + báo cáo tuần.
+
+### Trong phạm vi (v3)
+- Trust: mọi "done" đối chiếu được với lời hứa (AC, nhãn SEC, ranh giới project).
+- Reliability: engine chết không làm hệ mù; luôn có failover + alert ra ngoài.
+- Onboarding hội thoại 0-LLM (`/add`, `/new`) + lễ tân model nhỏ nhúng sẵn.
+- ROI đo bằng ticket giao được (không phải cycle).
+- Multi-repo per-service PR (hoàn thiện CXA-F420).
+
+### Ngoài phạm vi (v3)
+- Billing/payments trong hub (skeleton F450/451 đóng băng — bán seat ngoài sản phẩm).
+- E2EE chat (thiết kế đã bàn 2026-08; chờ nhu cầu multi-user thật).
+- Marketplace role/quy trình — v4, sau khi roles-as-data có người dùng ngoài.
+
+---
+
+## 2. Yêu cầu chức năng
+
+| ID | Yêu cầu |
+|---|---|
+| F-01 | `/add <path\|git-url>` trong chat chung tạo project không cần LLM; tên tự suy; trả lời như hội thoại. ✅ 2026-12-23 |
+| F-02 | Project mới (greenfield) có repo git thật từ phút 0; import có remote thì `auto_pr` bật sẵn. ✅ 2026-12-23 |
+| F-03 | Preflight có mục "PR path": git off / thiếu repo / auto_pr off là cảnh báo nhìn thấy được. ✅ 2026-12-23 |
+| F-04 | PR chỉ đóng được ticket khi reviewer xác nhận TỪNG AC; thiếu AC ⇒ verdict PARTIAL: merge được nhưng ticket mở, tự đẻ ticket nối (COX-F206). |
+| F-05 | PR nhãn SEC mà diff không chạm bề mặt bị flag ⇒ từ chối (chống SEC-commit rỗng #892/#893). |
+| F-06 | Ticket của project nào, diff phải nằm trong codebase project đó (chống vụ MYP-B001…8 sửa vào hub). |
+| F-07 | Engine chết auth ⇒ tự chuyển role chịu được sang BYOK key / model local; đồng thời alert ra kênh ngoài (email/push) trong ≤ 5 phút. |
+| F-08 | Ticket PARKED quá N tuần ⇒ PO nhận một quyết định gộp (giữ/bỏ), không mục nát vô hạn (46 con hiện tại). |
+| F-09 | Dashboard ROI: ticket/ngày, cost/ticket giao được, lead time Ready→PR→merge, breakdown giờ theo stage (COX-F004). |
+| F-10 | Free-text onboarding ("quản lý repo này đi: …") hiểu được bằng model ≤ 500 MB nhúng sẵn (Harxes + gguf), không cần engine ngoài. |
+| F-11 | Service trong project multi-repo mở PR vào ĐÚNG repo của nó; thêm service không cần restart hub. |
+| F-12 | `/add` expand được `~` và báo tiến độ khi clone URL lớn. |
+
+## 3. Yêu cầu phi chức năng
+
+| ID | Yêu cầu |
+|---|---|
+| NF-01 | Time-to-first-PR (repo có remote + engine đã login) < 30 phút, đo từ `/add`. |
+| NF-02 | Cost/PR giao được < $2 ở cấu hình mặc định (role rẻ chạy haiku — ✅ cấu hình 2026-12-20). |
+| NF-03 | Review không re-judge PR có head đứng yên (✅ 2026-12-22); không vòng lặp nào gọi LLM mà không có dedup theo trạng thái. |
+| NF-04 | Hub sống qua reboot máy (launchd/login item), watcher tự nâng sống lại cùng hub. |
+| NF-05 | Secret không nằm plaintext at rest trên macOS (keychain — ✅ COX-F208); không secret mới nào được vào git history (gate). |
+| NF-06 | Mọi gate trong §4 xanh trên mọi commit vào main. |
+
+---
+
+## 4. Luật kiến trúc (được gate cưỡng chế)
+
+Luật chỉ tồn tại khi có gate máy fail được — "agents tuân gate, không tuân văn xuôi":
+
+| Luật | Gate |
+|---|---|
+| Application không gọi `std::process`/`std::fs` trực tiếp | `hexagonal_gate.rs` (grandfather chỉ teo) |
+| File nguồn mới ≤ 500 dòng | `size_ratchet.rs` (✅ 2026-12-22, 107 file cũ grandfather) |
+| Không gitlink / rác runtime trong index | `repo_hygiene_gitlinks.rs` (✅ mở rộng 2026-12-22) |
+| Không function top-level trùng tên trong web/js | `web_global_scope_gate.rs` (✅ 2026-12-22) |
+| Diff khớp lời hứa (AC / nhãn SEC / ranh giới project) | Phase A bên dưới — chưa có, là việc kế |
+
+---
+
+## 5. Các phase và tiêu chí hoàn thành
+
+Trạng thái: ✅ xong · 🔶 đang làm · ⬜ chưa bắt đầu. Mỗi phase nhỏ, giao được độc lập, có tiêu chí quan sát được.
+
+### Phase T0 — Nền vệ sinh ✅ (2026-12-20 → 22)
+Gates size/junk/js-scope; dọn version rewind (2.23→2.38, release_cut self-heal theo tag); keychain BYOK; 2 vít cost (review-dedup, docs cadence); 3 nút UI chết vì JS shadowing.
+
+### Phase T1 — Onboarding hội thoại, phần 0-LLM ✅ (2026-12-23)
+`/add`/`/new` deterministic; greenfield git init; display_name; auto_pr khi import có remote; preflight PR-path. Test sống trên hub thật (project `dem`, đã dọn).
+
+### Phase A — Trust gates ✅ (2026-12-23 → 24)
+- **A1 · SEC-diff gate** (F-05) ✅ 2026-12-23: `sec_diff_gate.rs` thuần + cắm trước engine trong review loop (từ chối = 0 token). Fixture là chính #892 (diff rỗng) và #895 (lạc đề); fix thật chạm path finding nêu thì qua; finding không nêu path chỉ áp luật diff-rỗng.
+  **Hoàn thành khi:** tái hiện #892 trên fixture ⇒ verdict từ chối kèm lý do nêu bề mặt thiếu; PR SEC thật (xóa secret) vẫn qua. — đạt, 5 test.
+- **A2 · Project-boundary gate** (F-06) ✅ 2026-12-23: luật repo-aware trong `project_boundary.rs` — ticket của project có repo KHÁC repo đang review ⇒ request-changes nêu cả hai repo. Chốt khi làm: so theo REPO chứ không theo alias, vì COX + CXA chung một repo là hợp lệ (hai máy một codebase); map thiếu alias ⇒ cho qua, map dựng từ registry hub ngay trong build_project (serve đơn-project ⇒ map rỗng, gate ngủ).
+  **Hoàn thành khi:** fixture mô phỏng MYP-vào-hub bị chặn; ticket hub chạm hub qua bình thường. — đạt, 5 test.
+- **A3 · Delivery integrity** (F-04) ✅ 2026-12-24: review prompt nhận AC + chấm từng tiêu chí; verdict thứ ba `partial` — code sạch vẫn merge, record review là "partial" (audit không đọc mảnh vỡ thành done), comment PR liệt kê AC thiếu, và SAU merge tự file ticket nối mang đúng các AC đó làm checklist (priority High, dup-tolerant). Chốt khi làm (đảo Q1): ticket gốc ĐÓNG bình thường, lời hứa sống trong ticket nối — giữ ticket gốc mở sẽ khiến DEV pull lại gây đúp việc với ticket nối. Partial mà thiếu danh sách ⇒ coi toàn bộ checklist chưa đạt.
+  **Hoàn thành khi:** replay skeleton F013 trên fixture ⇒ PARTIAL + ticket nối đúng AC thiếu; ticket giao đủ đóng bình thường; 2 tuần sau khi bật không có skeleton mới lọt. — logic ship + 1217 test lib xanh; vế "2 tuần không skeleton" đo sau khi bật agents.
+
+### Phase B — Reliability 🔶 (B1/B2/B3 phần máy ✅ 2026-12-24 · còn phần cần người + đo thật)
+- **B1 · Failover thật** (F-07) ✅ phần máy: FailoverEngine vốn đã né tường auth/quota — mọi outage chết vì chain rỗng/chết, không phải vì thiếu cơ chế. Đã chữa config cxc/oneteam (model bizbrain chết → claude/sonnet + fallback `opencode ollama/llama3.2:3b`, cox có từ 20/12) và preflight thêm mục "Engine failover" (chain rỗng = warn). Còn lại: đo thật bằng kill OAuth giả lập (chờ bật agents).
+- **B2 · Alert ra ngoài** (F-07) ✅ phần máy: notifier webhook durable (CXA-F235) có sẵn; preflight thêm mục "Outage alerts" (thiếu webhook_url = warn, URL hiển thị host-only vì path Slack/Discord mang token). Chờ Q3: @steve chọn đích webhook rồi set `workflow.webhook_url`.
+- **B3 · Hub bất tử** (NF-04) ✅: LaunchAgent `com.coxagent.hub` (KeepAlive + RunAtLoad + throttle 15s) thay job tay — sống qua crash lẫn reboot; hub đã boot lại dưới nó, 3 project paused. Còn mở: bug app-shell desktop chết lặng (headless không bị — nghi WKWebView wrapper), truy khi quay lại dùng app.
+  **Hoàn thành khi (cả B):** tắt mạng OAuth 1 giờ ⇒ role rẻ vẫn chạy local model, điện thoại nhận alert, không cycle nào silent-fail; reboot máy ⇒ hub tự về trong 2 phút. — vế reboot đạt theo thiết kế LaunchAgent; hai vế đầu đo khi agents bật + webhook set.
+
+### Phase C — Un-park + ROI ⬜
+- **C1** (F-08): vòng đời parked — quá hạn ⇒ gom vào một phiên quyết của PO (giữ → rescue có ngân sách / bỏ → rejected có lý do).
+- **C2** (F-09): COX-F004 flow metrics thay cycle scorecard làm headline.
+  **Hoàn thành khi:** backlog cox về < 10 parked; dashboard trả lời được "tuần này giao mấy ticket, mỗi cái bao nhiêu tiền" bằng một màn hình.
+
+### Phase D — Lễ tân model nhúng ⬜ (F-10)
+Qwen2.5-0.5B-Instruct Q4 (~350 MB) chạy trong Harxes; nhiệm vụ duy nhất: intent + slot (add/new/hỏi đáp điều hướng) rồi giao cho đường deterministic; engine thật đảm nhận phần cần não.
+**Hoàn thành khi:** máy chưa login engine nào, gõ "quản lý giúp repo ~/code/foo nhé" ⇒ project ra đời; câu ngoài phạm vi ⇒ trả lời "cần engine, bấm đây để login" chứ không bịa.
+
+### Phase E — Multi-repo hoàn chỉnh ⬜ (F-11, spec CXA-F420 có sẵn)
+Per-service forge + PR đúng repo; thêm service không restart; scan service ngay trong `/add` khi phát hiện monorepo/nhiều remote.
+
+### Phase F — Ngon hơn một phiên Claude 🔶
+Luận đề: không đọ phán đoán từng quyết định với một phiên Claude mạnh — thắng bằng tổ chức biết học. Bốn cơ chế:
+- **F1 · Post-mortem đẻ gate (luật)** ✅ 2026-12-24: mọi sự cố được mổ xẻ phải để lại một gate máy hoặc một lesson trong prompt — không có "rút kinh nghiệm" miệng. Đã chứng minh: 6 bug người bắt trong T0–A ⇒ 6 gate (size, junk, js-scope, SEC-diff, boundary, AC-partial). Ghi thành luật ở §6.
+- **F2 · Leo thang deep-session** ✅ 2026-12-24: ticket PARKED hết 3 lần retry ⇒ một cú gọi ở ĐỈNH thang model với brief đầy như một phiên người: lời hứa của ticket (desc + AC), design đã fail, lessons của team, lát repo map. Một cú đắt đúng chỗ thay mười cú rẻ sai chỗ.
+- **F3 · AC chạy được** ⬜: acceptance criteria viết dạng thực thi; "done" đính kèm log chạy — thay phán đoán bằng bằng chứng (nối dài A3).
+- **F4 · Best-of-N cho ticket khó** ⬜: 2–3 nhánh giải song song bằng role rẻ, test thật làm giám khảo, lấy nhánh xanh. Mua bề rộng mà phiên đơn không dám đốt.
+  **Hoàn thành khi (F tổng):** chuỗi 2 tuần agents chạy với cost/PR < $2 mà KHÔNG có bug lớp đã-có-gate nào tái diễn; ≥ 1 ticket parked được deep-session cứu sống end-to-end.
+
+### Phase M — Thương mại (chạy đè từ khi A xong)
+M1 trang "CoXAgent tự build CoXAgent" lấy số từ C2 · M2 3–5 design partner (free 3 tháng đổi số liệu + quote) · M3 open-core split + Show HN/PH · M4 giá $49/seat hub.
+**Hoàn thành khi:** M2 có 3 partner chạy > 2 tuần liên tục với time-to-first-PR < 30 phút không cần mình đứng cạnh.
+
+### Tiền đề đứng ngoài phase (người giữ khóa: @steve)
+- Rotate password Postgres + Redis (vẫn trong git history từ `a2b80f8c`).
+- Bật lại GitHub Actions (gỡ `if: false`) sau khi sửa billing.
+- Quyết số phận payments-skeleton #899–901 (đề xuất: revert).
+
+## 6. Quy trình mỗi phase
+**Luật post-mortem (F1):** mọi sự cố sau khi hiểu rõ phải để lại đúng một trong hai: gate máy mới (test fail được) hoặc lesson ghi vào prompt/SPEC — PR vá sự cố mà thiếu cả hai thì chưa xong việc.
+
+Build sạch → test per-crate (không `--workspace` dưới rtk) → clippy 0 error → e2e nếu chạm UI → mọi gate §4 xanh → commit (ghi "Chốt khi làm" vào spec nếu có quyết định mới) → push → hub tự nâng → **verify sống trên hub thật** → cập nhật trạng thái phase trong file này.
+
+## 7. Câu hỏi còn mở
+- ~~Q1~~ chốt 2026-12-24 tại A3: PARTIAL auto-merge được; ticket gốc đóng, ticket nối giữ lời hứa.
+- Q2: model nhúng ship trong app bundle (+350 MB installer) hay tải lần đầu? (đề xuất: tải lần đầu có progress, giữ installer nhẹ)
+- Q3: alert kênh nào trước — email (Gmail connector của @steve) hay webhook generic? (đề xuất: webhook generic, email là một adapter)

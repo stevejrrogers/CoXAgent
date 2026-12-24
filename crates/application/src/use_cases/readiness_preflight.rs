@@ -131,6 +131,8 @@ pub fn run_preflight(snapshot: &PreflightSnapshot) -> PreflightReport {
             items.push(auth_item(snapshot));
             items.extend(deploy_items(config.deploy.enabled, snapshot));
             items.push(pr_path_item(&config));
+            items.push(failover_item(&config));
+            items.push(alerting_item(&config));
         }
         Err(err) => {
             // Fail closed: name the field, refuse to evaluate anything that
@@ -167,6 +169,83 @@ pub fn run_preflight(snapshot: &PreflightSnapshot) -> PreflightReport {
         items,
         blocking,
     }
+}
+
+/// Failover posture (SPEC Phase B1): when the primary engine's auth dies,
+/// does ANYTHING keep running? Every real outage this year (six OAuth
+/// deaths, one 9-day and one 3-month silence) had an empty or dead fallback
+/// chain — the FailoverEngine was ready, with nowhere to fail over TO.
+fn failover_item(config: &Config) -> PreflightItem {
+    let explicit = config.engine.fallbacks.len();
+    if explicit > 0 {
+        return PreflightItem::new(
+            "failover",
+            "Engine failover",
+            "ok",
+            format!(
+                "{explicit} explicit fallback(s) configured{}",
+                if config.engine.auto_fallback {
+                    " + auto-detected CLIs"
+                } else {
+                    ""
+                }
+            ),
+        );
+    }
+    if config.engine.auto_fallback {
+        return PreflightItem::new(
+            "failover",
+            "Engine failover",
+            "warn",
+            "no explicit fallback — auto-detect only covers OTHER signed-in CLIs; \
+             add a local model (e.g. opencode + ollama) so an auth outage cannot \
+             silence every role"
+                .to_owned(),
+        );
+    }
+    PreflightItem::new(
+        "failover",
+        "Engine failover",
+        "warn",
+        "failover is OFF with no fallbacks — one expired login stops the whole \
+         team until a human notices"
+            .to_owned(),
+    )
+}
+
+/// Alerting posture (SPEC Phase B2): when the loop pauses itself at 3 a.m.,
+/// does anyone HEAR it? The durable webhook notifier (CXA-F235) exists; a
+/// project with no webhook_url only ever reports outages inside the app —
+/// which is exactly how a 9-day engine death went unnoticed.
+fn alerting_item(config: &Config) -> PreflightItem {
+    match config.workflow.webhook_url.as_deref().map(str::trim) {
+        Some(url) if !url.is_empty() => PreflightItem::new(
+            "alerting",
+            "Outage alerts",
+            "ok",
+            format!("webhook configured ({})", webhook_host(url)),
+        ),
+        _ => PreflightItem::new(
+            "alerting",
+            "Outage alerts",
+            "warn",
+            "no webhook_url — engine incidents and loop pauses are only visible \
+             inside the app; a night outage stays silent until someone opens the \
+             dashboard"
+                .to_owned(),
+        ),
+    }
+}
+
+/// Host-only rendering of a webhook URL: paths and queries often carry
+/// tokens (Slack/Discord webhooks), and the preflight panel must never
+/// display them.
+fn webhook_host(url: &str) -> String {
+    url.split("//")
+        .nth(1)
+        .and_then(|rest| rest.split('/').next())
+        .unwrap_or("configured")
+        .to_owned()
 }
 
 /// The first-PR path: can finished work actually LEAVE this project? The

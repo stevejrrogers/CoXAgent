@@ -305,6 +305,53 @@ type BuildProjectFuture<'a> = Pin<
     >,
 >;
 
+
+/// Hub-wide alias→repo map for the project-boundary gate (SPEC Phase A2).
+/// Walks up from the project's state dir to find the hub registry and reads
+/// each sibling project's configured repo; the alias is the registry id
+/// uppercased (how `unique_id` derives workspace ids). Outside hub mode no
+/// registry is found and the empty map keeps the gate dormant.
+fn hub_alias_repos(state_dir: &Path) -> std::collections::HashMap<String, String> {
+    let mut map = std::collections::HashMap::new();
+    let mut dir = state_dir.to_path_buf();
+    for _ in 0..3 {
+        let candidate = dir.join("registry.json");
+        if candidate.is_file() {
+            let Ok(text) = std::fs::read_to_string(&candidate) else {
+                return map;
+            };
+            let Ok(entries) = serde_json::from_str::<Vec<serde_json::Value>>(&text) else {
+                return map;
+            };
+            for e in entries {
+                let (Some(id), Some(path)) = (
+                    e.get("id").and_then(|v| v.as_str()),
+                    e.get("path").and_then(|v| v.as_str()),
+                ) else {
+                    continue;
+                };
+                let repo = std::fs::read_to_string(Path::new(path).join("coxagent.json"))
+                    .ok()
+                    .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+                    .and_then(|c| {
+                        c.get("git")
+                            .and_then(|g| g.get("repo"))
+                            .and_then(|r| r.as_str())
+                            .map(str::to_owned)
+                    })
+                    .unwrap_or_default();
+                if !repo.is_empty() {
+                    map.insert(id.to_uppercase(), repo);
+                }
+            }
+            return map;
+        }
+        let Some(parent) = dir.parent() else { break };
+        dir = parent.to_path_buf();
+    }
+    map
+}
+
 pub(crate) fn build_project<'a>(
     id: &'a str,
     state_dir: &'a Path,
@@ -324,6 +371,7 @@ async fn build_project_inner(
     use coxagent_application::use_cases::{run_forever, RunCycleUseCase, RunnerHandle};
 
     let store = make_store(id, state_dir).await?;
+    let alias_repos = hub_alias_repos(state_dir);
     // One read settles both the `Config` and the deploy health-gate's host-port
     // probe, so a `deploy.host_port` this project cannot publish fails the gate
     // (COX-B035) or is healed (COX-B042) instead of drifting between the two.
@@ -492,6 +540,7 @@ async fn build_project_inner(
             work_dir.clone(),
             context.clone(),
         )
+        .with_alias_repos(alias_repos.clone())
         .with_meter(meter.clone())
         .with_live_budget(Arc::clone(&live_budget))
         .with_deploy(Arc::new(DockerComposeDeploy::new()))
@@ -569,7 +618,8 @@ async fn build_project_inner(
                     context.clone(),
                 )
                 .with_leader_election(false)
-                .with_meter(meter.clone())
+                .with_alias_repos(alias_repos.clone())
+        .with_meter(meter.clone())
                 .with_live_budget(Arc::clone(&live_budget))
                 .with_deploy(Arc::new(DockerComposeDeploy::new()))
                 .with_host_port_probe(host_port_probe)
@@ -647,6 +697,7 @@ async fn build_project_inner(
         // version-ping-pong bugs. Machine-level election (slot 0) remains,
         // so multi-machine teams still fail ceremonies over.
         .with_leader_election(false)
+        .with_alias_repos(alias_repos.clone())
         .with_meter(meter.clone())
         .with_live_budget(Arc::clone(&live_budget))
         .with_deploy(Arc::new(DockerComposeDeploy::new()))
@@ -726,6 +777,7 @@ async fn build_project_inner(
         )
         .with_service(Some(svc.name.clone()))
         .with_leader_election(false)
+        .with_alias_repos(alias_repos.clone())
         .with_meter(meter.clone())
         .with_live_budget(Arc::clone(&live_budget))
         .with_deploy(Arc::new(DockerComposeDeploy::new()))
