@@ -628,7 +628,8 @@ pub(super) async fn login_ep(
     let role = user.as_ref().map_or("viewer", |u| u.role.as_str());
     audit_push(&app.audit, &req.username, "login".to_owned(), 200).await;
     let cookie = format!(
-        "{SESSION_COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200{}",
+        "{SESSION_COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={}{}",
+        coxagent_application::session_policy::session_lifetime().as_secs(),
         cookie_secure(&headers)
     );
     (

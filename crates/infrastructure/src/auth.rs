@@ -9,6 +9,7 @@ use async_trait::async_trait;
 use coxagent_application::auth::{
     AuthPort, AuthRole, AuthUser, LoginResult, SessionInfo, TokenInfo,
 };
+use coxagent_application::session_policy::session_lifetime;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -16,11 +17,6 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-
-/// Sessions live this long before a token must be re-issued. Long-lived so a
-/// hub relaunch (new binary, config change) never signs the operator out — the
-/// token is persisted to `sessions.json` and restored on startup.
-const SESSION_TTL: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
 /// Consecutive failed logins for one account before it is locked.
 const MAX_FAILS: u32 = 5;
@@ -381,7 +377,7 @@ impl AuthPort for FileAuthService {
                 role,
                 projects: Vec::new(),
             },
-            expires: now_unix() + SESSION_TTL.as_secs(),
+            expires: now_unix() + session_lifetime().as_secs(),
             label: String::new(),
             at: now_rfc3339(),
         };

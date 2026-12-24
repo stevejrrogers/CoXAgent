@@ -181,6 +181,14 @@ How it runs, by role:
   (the runner node), not against a trusted checkout you would not hand to any
   other coding engine.
 
+## Sessions and audit export
+
+| Var | Default | Purpose |
+|---|---|---|
+| `COXAGENT_SESSION_HOURS` | `12` | How long a login lasts, in the browser and on the server. 1 to 720 |
+| `COXAGENT_AUDIT_STREAM_FILE` | unset | Also append every audit record to this file, one JSON object per line, for a log collector (Splunk, Elastic, Fluent Bit) to tail. The hub refuses to start if it cannot write there |
+| `COXAGENT_AUDIT_RETENTION_DAYS` | unset | Delete audit rows in Postgres after this many days |
+
 ## SSO / OIDC (optional)
 
 CoXAgent speaks standard OpenID Connect (authorization-code + PKCE). It is

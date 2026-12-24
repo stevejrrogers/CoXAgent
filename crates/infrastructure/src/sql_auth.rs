@@ -12,6 +12,7 @@ use async_trait::async_trait;
 use coxagent_application::auth::{
     AuthPort, AuthRole, AuthUser, LoginResult, SessionInfo, TokenInfo,
 };
+use coxagent_application::session_policy::session_lifetime;
 use deadpool_postgres::Pool;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -19,7 +20,6 @@ use std::time::{Duration, Instant};
 
 use crate::auth::{hash_password, mint_token, now_rfc3339, sha256_hex, unix_now};
 
-const SESSION_TTL: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 const MAX_FAILS: u32 = 5;
 const LOCKOUT: Duration = Duration::from_secs(15 * 60);
 
@@ -369,7 +369,7 @@ impl SqlAuthService {
 
     /// Best-effort write-through of one session to the durable store.
     async fn persist_session(&self, token: &str, username: &str, role: AuthRole, at: &str) {
-        let expires = unix_now() + SESSION_TTL.as_secs();
+        let expires = unix_now() + session_lifetime().as_secs();
         if let Some(mut c) = self.redis_conn().await {
             let rec = SessionRec {
                 username: username.to_owned(),
@@ -378,7 +378,7 @@ impl SqlAuthService {
                 at: at.to_owned(),
                 expires,
             };
-            let ttl_ms = u64::try_from(SESSION_TTL.as_millis()).unwrap_or(u64::MAX);
+            let ttl_ms = u64::try_from(session_lifetime().as_millis()).unwrap_or(u64::MAX);
             let _ = redis::cmd("SET")
                 .arg(session_key(token))
                 .arg(serde_json::to_string(&rec).unwrap_or_default())
@@ -588,7 +588,7 @@ impl AuthPort for SqlAuthService {
                 role,
                 projects,
             },
-            expires: Instant::now() + SESSION_TTL,
+            expires: Instant::now() + session_lifetime(),
             label: String::new(),
             at,
         };
@@ -627,7 +627,7 @@ impl AuthPort for SqlAuthService {
                 role,
                 projects,
             },
-            expires: Instant::now() + SESSION_TTL,
+            expires: Instant::now() + session_lifetime(),
             label: String::new(),
             at,
         };

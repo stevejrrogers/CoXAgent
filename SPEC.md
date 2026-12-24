@@ -130,6 +130,22 @@ Luận đề: không đọ phán đoán từng quyết định với một phiê
 - **F4 · Best-of-N cho ticket khó** ⬜: 2–3 nhánh giải song song bằng role rẻ, test thật làm giám khảo, lấy nhánh xanh. Mua bề rộng mà phiên đơn không dám đốt.
   **Hoàn thành khi (F tổng):** chuỗi 2 tuần agents chạy với cost/PR < $2 mà KHÔNG có bug lớp đã-có-gate nào tái diễn; ≥ 1 ticket parked được deep-session cứu sống end-to-end.
 
+### Phase G — Enterprise 🔶 (thêm 2026-12-24)
+Mục tiêu: đội bảo mật và vận hành của một công ty lớn duyệt cho cài, không cần ngoại lệ.
+
+Đã có, đối chiếu trong code: SSO OIDC và nhóm sang quyền, 2FA, phân quyền theo space, audit có chuỗi hash, Helm, backup định kỳ, TLS tới Postgres.
+
+- **G1 · Vệ sinh repo** 🔶: ✅ bỏ session, chat, backup khỏi git và gate chặn; ✅ sửa luật quét token Slack không bao giờ khớp. ⬜ (người) đổi mật khẩu Postgres đã nằm trong lịch sử public, bật mật khẩu MongoDB, chỉ mở cổng DB cho máy cần; ⬜ (người) chọn repo public hay private.
+- **G2 · Phiên và audit** ✅ 2026-12-24: một thời hạn đăng nhập cho cookie và máy chủ (`COXAGENT_SESSION_HOURS`, trước đó máy chủ giữ 30 ngày); audit chảy ra file JSON từng dòng cho SIEM (`COXAGENT_AUDIT_STREAM_FILE`).
+- **G3 · Vòng đời tài khoản** ⬜: SCIM 2.0 tạo và khoá user từ IdP; khoá user thì mọi phiên và token chết trong 1 phút; bắt buộc 2FA theo space.
+- **G4 · Bí mật** ⬜: API key và token forge mã hoá khi lưu, khoá lấy từ KMS hoặc file; không còn mật khẩu mặc định trong script.
+- **G5 · Chuỗi cung ứng** ⬜: SBOM và chữ ký cho mỗi bản phát hành; `SECURITY.md`, `LICENSE`.
+- **G6 · Vận hành** ⬜: đo RPO và RTO bằng diễn tập khôi phục thật; hub khởi động dưới 60 giây với 5 project (đo 2026-12-24: hơn 4 phút khi máy quá tải); nâng cấp có lùi bản.
+- **G7 · Chi phí** ⬜: trần chi tiêu cứng theo space, chặn trước khi gọi engine chứ không chỉ cảnh báo.
+- **G8 · Giấy tờ** ⬜ (người): SOC 2, DPA, pentest bên thứ ba. Chỉ làm khi có khách đòi.
+
+**Hoàn thành khi:** trả lời được một bảng câu hỏi bảo mật chuẩn (CAIQ Lite) mà mọi câu "có" đều trỏ tới một gate hoặc test.
+
 ### Phase M — Thương mại (chạy đè từ khi A xong)
 M1 trang "CoXAgent tự build CoXAgent" lấy số từ C2 · M2 3–5 design partner (free 3 tháng đổi số liệu + quote) · M3 open-core split + Show HN/PH · M4 giá $49/seat hub.
 **Hoàn thành khi:** M2 có 3 partner chạy > 2 tuần liên tục với time-to-first-PR < 30 phút không cần mình đứng cạnh.

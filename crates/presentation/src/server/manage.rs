@@ -421,7 +421,8 @@ pub(super) async fn join_ep(
     match auth.login(&username, &req.password, None).await {
         coxagent_application::LoginResult::Ok(token) => {
             let cookie = format!(
-                "{SESSION_COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200{}",
+                "{SESSION_COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={}{}",
+                coxagent_application::session_policy::session_lifetime().as_secs(),
                 cookie_secure(&headers)
             );
             (

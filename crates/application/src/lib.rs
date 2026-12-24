@@ -56,6 +56,7 @@ pub mod security_sweep;
 pub mod selection;
 pub mod service_retag;
 pub mod service_scan;
+pub mod session_policy;
 pub mod slot_collision_radar;
 pub mod sprint;
 pub mod state;

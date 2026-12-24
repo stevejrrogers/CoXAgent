@@ -200,7 +200,8 @@ pub(super) async fn oidc_callback(
     // SameSite=Lax so the cookie survives the cross-site redirect back from the
     // IdP (Strict would drop it on the top-level GET navigation).
     let cookie = format!(
-        "{SESSION_COOKIE}={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=43200{}",
+        "{SESSION_COOKIE}={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={}{}",
+        coxagent_application::session_policy::session_lifetime().as_secs(),
         cookie_secure(&headers)
     );
     ([(header::SET_COOKIE, cookie)], Redirect::to("/")).into_response()

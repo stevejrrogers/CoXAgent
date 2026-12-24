@@ -260,7 +260,9 @@ async fn run() -> Result<String, Box<dyn std::error::Error>> {
             load_coordination(&hub_dir);
             match action {
                 coxagent_presentation::AuditAction::Verify => {
-                    let audit = build_audit().await;
+                    let audit =
+                        coxagent_infrastructure::StreamingAuditSink::from_env(build_audit().await)
+                            .await?;
                     let v = audit.verify().await?;
                     // Print the verdict, flush, then exit — nonzero on tampering
                     // so cron/CI can alarm (mirrors `doctor`'s exit-code gate).
@@ -1116,7 +1118,7 @@ async fn serve_with_runner(
     // build_mcp_access) mints against this exact store, not a re-derived one.
     let auth = build_auth(state_dir.parent().unwrap_or(state_dir)).await?;
     let project = build_project("default", state_dir, work_dir, auth.as_ref()).await?;
-    let audit = build_audit().await;
+    let audit = coxagent_infrastructure::StreamingAuditSink::from_env(build_audit().await).await?;
     let extras = coxagent_presentation::HubExtras {
         auth,
         engines: detected_engines(),
@@ -1336,7 +1338,7 @@ pub async fn run_hub(registry: &Path, mut port: u16) -> Result<(), Box<dyn std::
         (engine, base.clone())
     });
 
-    let audit = build_audit().await;
+    let audit = coxagent_infrastructure::StreamingAuditSink::from_env(build_audit().await).await?;
     let extras = coxagent_presentation::HubExtras {
         factory: Some(factory),
         remover: Some(remover),
