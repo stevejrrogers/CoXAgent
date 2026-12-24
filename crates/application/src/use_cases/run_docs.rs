@@ -548,8 +548,12 @@ pub fn docs_gate_failures(raw: &str, work_dir: &std::path::Path) -> Option<Strin
     // A Code map with no path is decoration; a Code map with a path that does
     // not exist is worse — it sends the next agent somewhere that isn't there.
     // Both are caught here, and the repair pass is told exactly which path.
+    // Only that section is read: elsewhere `HTTP/1.1` or a URL path is prose.
     let cited: Vec<&str> = text
         .lines()
+        .skip_while(|l| !l.trim().to_lowercase().starts_with("## code map"))
+        .skip(1)
+        .take_while(|l| !l.trim_start().starts_with("## "))
         .filter_map(|l| {
             let l = l.trim_start().trim_start_matches(['-', '*', ' ']);
             let token = l.split_whitespace().next()?.trim_matches(['`', ',']);
@@ -1064,6 +1068,19 @@ mod docs_gate_tests {
         let why = docs_gate_failures(&page, &dir).expect("must be rejected");
         assert!(why.contains("do not exist"), "{why}");
         assert!(why.contains("crates/app/tests/health_gate.rs"), "{why}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn slashes_and_dots_outside_the_code_map_are_not_file_citations() {
+        let dir = fixture_repo("prose");
+        let page = full_page()
+            .replace(
+                "GET /api/health",
+                "HTTP/1.1 200 OK\n/api/v1.json returns it",
+            )
+            .replace("COX-B004", "- docs/not-a-citation.md");
+        assert_eq!(docs_gate_failures(&page, &dir), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
