@@ -444,8 +444,8 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
     /// team's accumulated lessons, and a slice of the repo map. Budgeted so
     /// the whole block stays well under the prompt cap.
     async fn deep_rescue_context(&self, id: &str) -> String {
-        let mut out = String::new();
         use std::fmt::Write as _;
+        let mut out = String::new();
         if let Ok(state) = self.store.load().await {
             if let Some(t) = state.tickets.iter().find(|t| t.id().as_str() == id) {
                 let desc: String = t.description().chars().take(700).collect();
@@ -490,6 +490,7 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
         out
     }
 
+    #[allow(clippy::too_many_lines)] // one rescue ladder: route, brief, apply — read top to bottom
     pub(super) async fn escalate_parked_ticket(&self, id: String, title: String) {
         // What actually went wrong, in the words the gates recorded.
         let (history, spec_gap, structured) = {
