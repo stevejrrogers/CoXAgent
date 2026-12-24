@@ -14,7 +14,12 @@ echo "==> Building release binary"
 
 echo "==> Compiling the Swift shell"
 rm -rf "$BUILD"; mkdir -p "$BUILD"
-swiftc -O "$ROOT/desktop/CoXAgentApp.swift" -o "$BUILD/CoXAgent" \
+# Pin the deployment target. Without -target, swiftc stamps the SDK's default
+# minos — and a beta CLT (macOS 28 SDK on a 27.x machine) produces an app the
+# OS itself refuses to launch: `open` fails with -10825 while the bundle looks
+# perfectly valid (plist lints, signature verifies). Info.plist already
+# declares 12.0; the binary must agree.
+swiftc -O -target "$(uname -m)-apple-macos12.0" "$ROOT/desktop/CoXAgentApp.swift" -o "$BUILD/CoXAgent" \
   -framework Cocoa -framework WebKit
 
 echo "==> Generating the app icon"
@@ -34,7 +39,7 @@ img.unlockFocus()
 let bmp = NSBitmapImageRep(data: img.tiffRepresentation!)!
 try! bmp.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[1]))
 SWIFT
-swiftc -O "$BUILD/icongen.swift" -o "$BUILD/icongen" -framework Cocoa
+swiftc -O -target "$(uname -m)-apple-macos12.0" "$BUILD/icongen.swift" -o "$BUILD/icongen" -framework Cocoa
 "$BUILD/icongen" "$BUILD/icon.png"
 
 ICONSET="$BUILD/AppIcon.iconset"; mkdir -p "$ICONSET"
