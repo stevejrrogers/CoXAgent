@@ -2184,32 +2184,23 @@ fn spawn_log_uploader(state_dir: &Path, work_dir: &Path) {
 
 /// The company-wide conventions from the workspace doc (`app_kv` key `workspace`
 /// on Postgres, else `<hub>/workspace.json`). Best-effort; `None` when unset.
-fn workspace_conventions(hub_dir: &Path) -> Option<String> {
+///
+/// Awaited on the caller's runtime on purpose: Postgres pools are shared per
+/// DSN, so blocking a worker thread on a second runtime can wait for a
+/// connection whose driver task is queued on that same blocked thread.
+async fn workspace_conventions(hub_dir: &Path) -> Option<String> {
     use coxagent_application::ports::outbound::KvDocPort;
     let raw = match std::env::var("COXAGENT_DB_DSN")
         .ok()
         .filter(|s| !s.is_empty())
     {
-        Some(dsn) => {
-            // A short blocking read on its own runtime — build_project runs at
-            // startup, so this one-off is fine and keeps the signature sync.
-            std::thread::spawn(move || {
-                tokio::runtime::Runtime::new().ok().and_then(|rt| {
-                    rt.block_on(async {
-                        coxagent_infrastructure::PgKvDoc::connect(&dsn)
-                            .await
-                            .ok()?
-                            .load("workspace")
-                            .await
-                            .ok()
-                            .flatten()
-                    })
-                })
-            })
-            .join()
+        Some(dsn) => coxagent_infrastructure::PgKvDoc::connect(&dsn)
+            .await
+            .ok()?
+            .load("workspace")
+            .await
             .ok()
-            .flatten()?
-        }
+            .flatten()?,
         None => std::fs::read_to_string(hub_dir.join("workspace.json")).ok()?,
     };
     serde_json::from_str::<serde_json::Value>(&raw)

@@ -127,6 +127,23 @@ pub(super) async fn create_project(
     headers: axum::http::HeaderMap,
     Json(req): Json<CreateProjectReq>,
 ) -> axum::response::Response {
+    // Detached from the request: axum drops a handler when its client goes
+    // away, and an import cut short after the registry write leaves a project
+    // on disk that the running hub does not know.
+    match tokio::spawn(register_new_project(app, headers, req)).await {
+        Ok(response) => response,
+        Err(e) => {
+            tracing::error!("project creation failed: {e}");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
+async fn register_new_project(
+    app: AppState,
+    headers: axum::http::HeaderMap,
+    req: CreateProjectReq,
+) -> axum::response::Response {
     // Resolve the target space up front — a bad/unauthorized space must fail
     // BEFORE the project is scaffolded, never leave a half-registered orphan.
     let space_id = req

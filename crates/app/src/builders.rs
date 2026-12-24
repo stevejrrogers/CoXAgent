@@ -420,7 +420,11 @@ async fn build_project_inner(
     // Prepend the company-wide conventions (set once in the Workspace screen) so
     // every agent on every project follows the same house rules.
     let hub_dir = state_dir.parent().and_then(Path::parent);
-    if let Some(conv) = hub_dir.and_then(workspace_conventions) {
+    let conventions = match hub_dir {
+        Some(dir) => workspace_conventions(dir).await,
+        None => None,
+    };
+    if let Some(conv) = conventions {
         if !conv.trim().is_empty() {
             context = format!("## Company conventions (apply to all work)\n{conv}\n\n{context}");
         }
