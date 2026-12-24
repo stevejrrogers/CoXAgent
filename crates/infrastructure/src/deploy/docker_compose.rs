@@ -1200,6 +1200,12 @@ impl DeployPort for DockerComposeDeploy {
         Ok(report)
     }
 
+    async fn run_check(&self, work_dir: &Path, shell_cmd: &str) -> Result<DeployReport, PortError> {
+        // F3 executable ACs: one bounded shell command in the merged tree,
+        // through the same low-priority + heavy-slot path as the suites.
+        self.run_test_command(work_dir, "sh", &["-c", shell_cmd]).await
+    }
+
     async fn run_tests(&self, work_dir: &Path) -> Result<DeployReport, PortError> {
         let Some((cmd, args)) = test_command(work_dir) else {
             return Ok(DeployReport {

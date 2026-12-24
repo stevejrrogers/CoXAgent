@@ -116,6 +116,9 @@ Gates size/junk/js-scope; dọn version rewind (2.23→2.38, release_cut self-he
 Qwen2.5-0.5B-Instruct Q4 (~350 MB) chạy trong Harxes; nhiệm vụ duy nhất: intent + slot (add/new/hỏi đáp điều hướng) rồi giao cho đường deterministic; engine thật đảm nhận phần cần não.
 **Hoàn thành khi:** máy chưa login engine nào, gõ "quản lý giúp repo ~/code/foo nhé" ⇒ project ra đời; câu ngoài phạm vi ⇒ trả lời "cần engine, bấm đây để login" chứ không bịa.
 
+### Phase E2 — Mobile lane ⬜ (thêm 2026-12-24, sau câu hỏi simulator)
+Agents đã điều khiển được simulator qua shell (simctl/xcodebuild/adb/gradle) và F3 check-AC chạy được trên simulator ngay. First-class cần: (1) `test_command()` nhận diện repo mobile (*.xcodeproj/Package.swift → xcodebuild test; gradlew → connectedAndroidTest); (2) adapter Screenshot cho simulator (`simctl io booted screenshot` / `adb exec-out screencap`) để golden-gate áp lên màn hình app; (3) TEST role launch + đọc accessibility tree.
+
 ### Phase E — Multi-repo hoàn chỉnh ⬜ (F-11, spec CXA-F420 có sẵn)
 Per-service forge + PR đúng repo; thêm service không restart; scan service ngay trong `/add` khi phát hiện monorepo/nhiều remote.
 
@@ -123,7 +126,7 @@ Per-service forge + PR đúng repo; thêm service không restart; scan service n
 Luận đề: không đọ phán đoán từng quyết định với một phiên Claude mạnh — thắng bằng tổ chức biết học. Bốn cơ chế:
 - **F1 · Post-mortem đẻ gate (luật)** ✅ 2026-12-24: mọi sự cố được mổ xẻ phải để lại một gate máy hoặc một lesson trong prompt — không có "rút kinh nghiệm" miệng. Đã chứng minh: 6 bug người bắt trong T0–A ⇒ 6 gate (size, junk, js-scope, SEC-diff, boundary, AC-partial). Ghi thành luật ở §6.
 - **F2 · Leo thang deep-session** ✅ 2026-12-24: ticket PARKED hết 3 lần retry ⇒ một cú gọi ở ĐỈNH thang model với brief đầy như một phiên người: lời hứa của ticket (desc + AC), design đã fail, lessons của team, lát repo map. Một cú đắt đúng chỗ thay mười cú rẻ sai chỗ.
-- **F3 · AC chạy được** ⬜: acceptance criteria viết dạng thực thi; "done" đính kèm log chạy — thay phán đoán bằng bằng chứng (nối dài A3).
+- **F3 · AC chạy được** ✅ 2026-12-24: AC chứa `` `check: <lệnh>` `` (hoặc dòng bắt đầu `check:`) được CHẠY THẬT trong worktree merged ở gate pre-merge — fail là chặn merge nêu đúng tiêu chí; không có runner thì báo "không verify được", không bao giờ vẫy tay cho qua. Chạy qua run_check (sh -c, cùng heavy-slot + low-priority với test suite — không thêm quyền). Mobile ăn free: `check: xcodebuild test …` / `./gradlew connectedAndroidTest` chạy được ngay.
 - **F4 · Best-of-N cho ticket khó** ⬜: 2–3 nhánh giải song song bằng role rẻ, test thật làm giám khảo, lấy nhánh xanh. Mua bề rộng mà phiên đơn không dám đốt.
   **Hoàn thành khi (F tổng):** chuỗi 2 tuần agents chạy với cost/PR < $2 mà KHÔNG có bug lớp đã-có-gate nào tái diễn; ≥ 1 ticket parked được deep-session cứu sống end-to-end.
 

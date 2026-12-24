@@ -49,6 +49,7 @@ pub mod regression;
 pub mod release_candidates;
 pub mod repo_map;
 pub mod repro_url;
+pub mod ac_checks;
 pub mod project_boundary;
 pub mod sec_diff_gate;
 pub mod security_sweep;

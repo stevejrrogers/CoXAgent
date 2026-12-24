@@ -574,6 +574,52 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
     /// wired has nothing to verify, and refusing every merge forever would help
     /// nobody — that skips, loudly. A project that HAS a suite which then fails,
     /// or cannot be run, blocks: that is a result, not an absent capability.
+    /// F3: run every executable `check:` the PR's ticket declares, inside
+    /// the merged worktree. No ticket / no checks → Ok. A check that cannot
+    /// run (no runner) is reported, not waved through.
+    async fn run_ac_checks(&self, head: &str, dir: &std::path::Path) -> Result<(), String> {
+        let Some(deploy) = &self.deploy else {
+            return Ok(());
+        };
+        let Some(tid) = crate::use_cases::merge_policy::ticket_id_in(head) else {
+            return Ok(());
+        };
+        let acs: Vec<String> = match self.store.load().await {
+            Ok(s) => s
+                .tickets
+                .iter()
+                .find(|t| t.id().as_str() == tid)
+                .map(|t| t.acceptance_criteria().to_vec())
+                .unwrap_or_default(),
+            Err(_) => Vec::new(),
+        };
+        for (idx, cmd) in crate::ac_checks::extract_checks(&acs) {
+            match deploy.run_check(dir, &cmd).await {
+                Ok(r) if r.success && r.deployed => {}
+                Ok(r) if !r.deployed => {
+                    return Err(format!(
+                        "AC #{} of {tid} declares `check: {cmd}` but no check                          runner is available — an executable criterion cannot                          be waved through unverified",
+                        idx + 1
+                    ));
+                }
+                Ok(r) => {
+                    return Err(format!(
+                        "AC #{} of {tid} FAILED its check `{cmd}`: {}",
+                        idx + 1,
+                        r.summary.chars().take(240).collect::<String>()
+                    ));
+                }
+                Err(e) => {
+                    return Err(format!(
+                        "AC #{} of {tid}: check `{cmd}` could not run: {e}",
+                        idx + 1
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(super) async fn verify_merged_result(
         &self,
         head: &str,
@@ -613,6 +659,14 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
                 // `deployed=false` means no toolchain was recognised: there is
                 // no suite to be red.
                 Ok(r) if r.success || !r.deployed => {
+                    // Executable acceptance criteria (SPEC F3): every
+                    // `check:` the ticket declares must pass in the MERGED
+                    // tree — evidence, not judgement. A failing check blocks
+                    // the merge with the exact criterion named.
+                    if let Err(why) = self.run_ac_checks(head, &dir).await {
+                        let _ = git.worktree_remove(&self.work_dir, &dir).await;
+                        return Err(why);
+                    }
                     // UI-touching merges also face the browser suite: with
                     // hosted CI dead (billing), SA prose review was the ONLY
                     // gate between a broken screen and main. Golden
