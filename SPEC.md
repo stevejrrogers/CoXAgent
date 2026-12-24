@@ -118,6 +118,14 @@ Qwen2.5-0.5B-Instruct Q4 (~350 MB) chạy trong Harxes; nhiệm vụ duy nhất:
 ### Phase E — Multi-repo hoàn chỉnh ⬜ (F-11, spec CXA-F420 có sẵn)
 Per-service forge + PR đúng repo; thêm service không restart; scan service ngay trong `/add` khi phát hiện monorepo/nhiều remote.
 
+### Phase F — Ngon hơn một phiên Claude 🔶
+Luận đề: không đọ phán đoán từng quyết định với một phiên Claude mạnh — thắng bằng tổ chức biết học. Bốn cơ chế:
+- **F1 · Post-mortem đẻ gate (luật)** ✅ 2026-12-24: mọi sự cố được mổ xẻ phải để lại một gate máy hoặc một lesson trong prompt — không có "rút kinh nghiệm" miệng. Đã chứng minh: 6 bug người bắt trong T0–A ⇒ 6 gate (size, junk, js-scope, SEC-diff, boundary, AC-partial). Ghi thành luật ở §6.
+- **F2 · Leo thang deep-session** ✅ 2026-12-24: ticket PARKED hết 3 lần retry ⇒ một cú gọi ở ĐỈNH thang model với brief đầy như một phiên người: lời hứa của ticket (desc + AC), design đã fail, lessons của team, lát repo map. Một cú đắt đúng chỗ thay mười cú rẻ sai chỗ.
+- **F3 · AC chạy được** ⬜: acceptance criteria viết dạng thực thi; "done" đính kèm log chạy — thay phán đoán bằng bằng chứng (nối dài A3).
+- **F4 · Best-of-N cho ticket khó** ⬜: 2–3 nhánh giải song song bằng role rẻ, test thật làm giám khảo, lấy nhánh xanh. Mua bề rộng mà phiên đơn không dám đốt.
+  **Hoàn thành khi (F tổng):** chuỗi 2 tuần agents chạy với cost/PR < $2 mà KHÔNG có bug lớp đã-có-gate nào tái diễn; ≥ 1 ticket parked được deep-session cứu sống end-to-end.
+
 ### Phase M — Thương mại (chạy đè từ khi A xong)
 M1 trang "CoXAgent tự build CoXAgent" lấy số từ C2 · M2 3–5 design partner (free 3 tháng đổi số liệu + quote) · M3 open-core split + Show HN/PH · M4 giá $49/seat hub.
 **Hoàn thành khi:** M2 có 3 partner chạy > 2 tuần liên tục với time-to-first-PR < 30 phút không cần mình đứng cạnh.
@@ -128,6 +136,8 @@ M1 trang "CoXAgent tự build CoXAgent" lấy số từ C2 · M2 3–5 design pa
 - Quyết số phận payments-skeleton #899–901 (đề xuất: revert).
 
 ## 6. Quy trình mỗi phase
+**Luật post-mortem (F1):** mọi sự cố sau khi hiểu rõ phải để lại đúng một trong hai: gate máy mới (test fail được) hoặc lesson ghi vào prompt/SPEC — PR vá sự cố mà thiếu cả hai thì chưa xong việc.
+
 Build sạch → test per-crate (không `--workspace` dưới rtk) → clippy 0 error → e2e nếu chạm UI → mọi gate §4 xanh → commit (ghi "Chốt khi làm" vào spec nếu có quyết định mới) → push → hub tự nâng → **verify sống trên hub thật** → cập nhật trạng thái phase trong file này.
 
 ## 7. Câu hỏi còn mở

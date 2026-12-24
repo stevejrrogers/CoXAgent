@@ -439,6 +439,57 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
     /// `sm_unpark_tickets` so the cycle's future stays small — this body
     /// holds a whole failure log across its awaits.
     #[allow(clippy::too_many_lines)] // one escalation, three routes, read top to bottom
+    /// Everything a strong session would open with before judging a stuck
+    /// ticket: its promise (description + AC), the design that failed, the
+    /// team's accumulated lessons, and a slice of the repo map. Budgeted so
+    /// the whole block stays well under the prompt cap.
+    async fn deep_rescue_context(&self, id: &str) -> String {
+        let mut out = String::new();
+        use std::fmt::Write as _;
+        if let Ok(state) = self.store.load().await {
+            if let Some(t) = state.tickets.iter().find(|t| t.id().as_str() == id) {
+                let desc: String = t.description().chars().take(700).collect();
+                let _ = write!(out, "\nThe ticket's own words:\n{desc}\n");
+                if !t.acceptance_criteria().is_empty() {
+                    let _ = write!(
+                        out,
+                        "Acceptance criteria:\n{}\n",
+                        t.acceptance_criteria()
+                            .iter()
+                            .map(|a| format!("- {a}"))
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    );
+                }
+                if let Some(d) = &t.design().technical {
+                    let approach: String = d.approach.chars().take(700).collect();
+                    let _ = write!(out, "The design that kept failing:\n{approach}\n");
+                }
+            }
+            if !state.lessons.is_empty() {
+                let recent: Vec<&String> = state.lessons.iter().rev().take(5).collect();
+                let _ = write!(
+                    out,
+                    "Team lessons (newest first):\n{}\n",
+                    recent
+                        .iter()
+                        .map(|l| format!("- {}", l.chars().take(200).collect::<String>()))
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                );
+            }
+        }
+        if let Some(files) = &self.files {
+            if let Some(map) = files.read(&self.work_dir.join(".coxagent/REPO_MAP.md")).await {
+                let slice = crate::repo_map::prompt_slice(&map, 2500);
+                if !slice.trim().is_empty() {
+                    let _ = write!(out, "Repo map:\n{slice}\n");
+                }
+            }
+        }
+        out
+    }
+
     pub(super) async fn escalate_parked_ticket(&self, id: String, title: String) {
         // What actually went wrong, in the words the gates recorded.
         let (history, spec_gap, structured) = {
@@ -544,6 +595,14 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
             ),
         };
         self.report(who, &format!("rescuing parked {id}"));
+        // F2 deep-session escalation (SPEC Phase F): a ticket three attempts
+        // deep gets the FULL context a strong human session would open with —
+        // the ticket's own promise, the failed design, the team's lessons and
+        // the repo map — not just the failure lines. Ten cheap retries with a
+        // sliver of context are what parked it; one expensive, fully-briefed
+        // call is the cure.
+        let deep = self.deep_rescue_context(&id).await;
+        let brief = format!("{brief}\n{deep}");
         let request = crate::ports::outbound::AgentRequest {
             role: if who == "BA" {
                 coxagent_domain::Role::Ba
@@ -554,8 +613,9 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
             task_prompt: brief,
             work_dir: self.work_dir.clone(),
             timeout: std::time::Duration::from_secs(900),
-            // A ticket three attempts deep has earned the stronger model.
-            escalation_level: 1,
+            // A ticket three attempts deep has earned the TOP of the model
+            // ladder plus the deep brief above — the "call the SRE" rung.
+            escalation_level: 2,
             label: Some(id.clone()),
         };
         let out = match self.engine.run(request).await {
