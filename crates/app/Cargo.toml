@@ -23,6 +23,7 @@ default = ["harxes"]
 harxes = ["coxagent-infrastructure/harxes", "coxagent-presentation/harxes"]
 
 [dependencies]
+fd-lock = "4"
 coxagent-domain.workspace = true
 coxagent-application.workspace = true
 coxagent-infrastructure.workspace = true

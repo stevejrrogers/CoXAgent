@@ -935,6 +935,7 @@ function renderActive(){const s=STATE; if(!s.tickets&&!s.activity&&CUR==="overvi
     renderDupWarn(s);
     renderLiveness(s);
     renderCycleScores(s);
+    if(typeof renderFlowMetrics==="function")renderFlowMetrics();
     renderTeamsOnline();
     renderSessions();
     // Populate whenever the card is VISIBLE — applyRole shows .admin-only for

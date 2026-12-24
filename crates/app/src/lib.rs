@@ -1171,6 +1171,39 @@ pub async fn operator_main(
 /// Returns an error when the registry can't be read or the port can't bind.
 #[allow(clippy::too_many_lines)] // one linear wiring pass; splitting hurts readability
 pub async fn run_hub(registry: &Path, mut port: u16) -> Result<(), Box<dyn std::error::Error>> {
+    // Single-writer lock on the registry (2026-12-24): during the Dec-20
+    // restarts two and three hub instances briefly shared one store, and
+    // their read-modify-write cycles silently ate each other's writes —
+    // ticket COX-F208 was filed (ok:true) and simply does not exist today.
+    // An exclusive flock on <registry>.lock makes a second hub REFUSE to
+    // boot, loudly, instead of corrupting quietly. The lock lives for the
+    // process lifetime (fd intentionally leaked).
+    {
+        let lock_path = registry.with_extension("json.lock");
+        let f = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&lock_path)?;
+        // Leaked on purpose: the lock must live exactly as long as the hub
+        // process, and a &'static mut makes the guard's borrow checker-clean.
+        let lock = Box::leak(Box::new(fd_lock::RwLock::new(f)));
+        match lock.try_write() {
+            Ok(guard) => {
+                std::mem::forget(guard);
+            }
+            Err(_) => {
+                return Err(format!(
+                    "another hub already serves registry {} (lock {} is held) — \
+                     refusing to start a second writer: concurrent hubs silently \
+                     destroy each other's state writes",
+                    registry.display(),
+                    lock_path.display()
+                )
+                .into());
+            }
+        }
+    }
     // If the requested port is in use, scan upward for a free one so the hub
     // never fails to start — especially important when the Docker stack (which
     // uses port 4000 internally) and the desktop app share the same host.

@@ -109,3 +109,22 @@ function overviewKpis(s){
       hint:"cost accrues here as agent runs burn tokens",money:true,neutral:true,go:"nav('insights')"}),
   ].join("");
 }
+
+// Delivery flow headline (SPEC C2): the numbers a buyer or operator actually
+// asks for — rendered above the cycle scorecard, which stays as the raw log.
+async function renderFlowMetrics(){
+  const el=document.getElementById("flow-metrics");if(!el)return;
+  let m=null;try{const r=await fetch(api("/flow-metrics"));if(r.ok)m=await r.json();}catch(e){}
+  if(!m){el.innerHTML='<div class="empty">flow metrics unavailable</div>';return;}
+  const fmtH=h=>h==null?"—":(h<48?`${h.toFixed(1)}h`:`${(h/24).toFixed(1)}d`);
+  const fmtS=s=>s==null?"—":(s<120?`${s}s`:`${Math.round(s/60)}m`);
+  const cost=m.cost_per_delivered_usd!=null?`$${m.cost_per_delivered_usd.toFixed(2)}`
+    :(m.unmetered_runs>0?"n/a":"—");
+  const costSub=m.unmetered_runs>0?`${m.unmetered_runs} runs unmetered`:"";
+  el.innerHTML=
+    kpi("delivered · 7d", String(m.delivered_7d), `${m.velocity_per_day.toFixed(2)}/day over 14d`)+
+    kpi("lead time (median)", fmtH(m.lead_time_median_hours),"")+
+    kpi("PR → verdict (median)", fmtS(m.pr_verdict_median_secs),"")+
+    kpi("cost / delivered", cost, costSub)+
+    kpi("runway", m.runway_days==null?"—":`${m.runway_days.toFixed(1)}d`, "ready work ÷ velocity");
+}
