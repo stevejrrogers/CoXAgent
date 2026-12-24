@@ -19,6 +19,7 @@ use std::time::Duration;
 mod briefing;
 mod failures;
 mod gates;
+pub mod heal_snapshot;
 pub(crate) mod wip;
 
 /// Which developer role to run.
@@ -266,6 +267,7 @@ impl<S: StateStorePort, E: AgentEnginePort> RunDevUseCase<S, E> {
             // ticket was ever reached. An hour of "working" produced nothing.
             if dirty.is_empty()
                 || crate::verify_cache::is_green(&self.work_dir, fp.as_deref())
+                || crate::verify_cache::is_unhealable(&self.work_dir, fp.as_deref())
                 // Another runner is already verifying this exact tree state:
                 // three concurrent runners used to start three identical
                 // `cargo test` compiles that only slowed each other down.
@@ -1173,16 +1175,10 @@ impl<S: StateStorePort, E: AgentEnginePort> RunDevUseCase<S, E> {
             return Ok(None);
         };
 
-        // Photo of the tree BEFORE the LLM touches it. If healing gives up, we
-        // restore this snapshot so the next cycle's boot check starts from a
-        // known-green tree instead of re-failing on the same broken edits —
-        // that re-fail/re-heal loop is exactly what strands a sprint for hours.
-        // Note the codebase is expected to be a clean git checkout at boot; if
-        // it is NOT a repo we simply skip the restore (nothing to restore to).
-        let checkpoint = if let Some(g) = self.git.as_ref() {
-            g.head_sha(&self.work_dir).await.ok()
-        } else {
-            None
+        let author = wip::bot_author(&self.config.git.commit_email);
+        let snapshot = match &self.git {
+            Some(git) => Some(heal_snapshot::take(git.as_ref(), &self.work_dir, &author).await),
+            None => None,
         };
 
         let mut last_error = error_summary.to_owned();
@@ -1262,29 +1258,14 @@ impl<S: StateStorePort, E: AgentEnginePort> RunDevUseCase<S, E> {
         }
 
         tracing::warn!("DEV self-heal: gave up after max retries");
-        // Un-stick the next cycle: throw away whatever the LLM left half-done so
-        // the boot check starts from the checkpointed tree again, not from the
-        // still-red edits. Without this the same failure recurs every cycle and
-        // no ticket ever works.
-        if checkpoint.is_some() {
-            self.restore_worktree_to_head().await;
+        if let (Some(git), Some(snapshot)) = (&self.git, &snapshot) {
+            heal_snapshot::put_back(git.as_ref(), &self.work_dir, snapshot).await;
         }
+        // The same tree would fail the same way next cycle, at three engine
+        // runs a time. Tickets go ahead on it; their own gate still judges them.
+        let fp = self.tree_fingerprint().await;
+        crate::verify_cache::mark_unhealable(&self.work_dir, fp.as_deref());
         Ok(None)
-    }
-
-    /// Restore the working tree to its recorded HEAD — discard dirty tracked
-    /// edits and untracked files the self-heal pass created. Only called on a
-    /// git checkout, which the boot path guarantees. Safe when there is nothing
-    /// to discard.
-    async fn restore_worktree_to_head(&self) {
-        let Some(git) = self.git.as_ref() else {
-            return;
-        };
-        let (checked_out, _) = git.raw(&self.work_dir, &["checkout", "."]).await;
-        let (cleaned, _) = git.raw(&self.work_dir, &["clean", "-fd"]).await;
-        tracing::warn!(
-            "DEV self-heal: restored worktree to HEAD (checkout={checked_out}, clean={cleaned})"
-        );
     }
 
     /// Return a stranded ticket to the queue when the run failed, so it isn't

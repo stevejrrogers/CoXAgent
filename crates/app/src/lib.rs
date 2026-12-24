@@ -52,6 +52,7 @@ use shims::*;
 /// CLI entry shared by every service binary (coxagent, cox-gateway, …).
 pub async fn cli_main() -> ExitCode {
     init_tracing();
+    coxagent_infrastructure::extend_path();
     // Boxed: the CLI dispatch future carries every command's locals, so keeping
     // it off the caller's stack matters more than one allocation per process.
     match Box::pin(run()).await {

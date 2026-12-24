@@ -32,7 +32,7 @@ pub use metering::{Meter, MeteringEngine};
 pub use mock::MockEngine;
 pub use opencode::OpencodeEngine;
 pub use registry::{
-    discover, discover_in, discover_opencode_models, discover_tooling, DetectedEngine,
+    discover, discover_in, discover_opencode_models, discover_tooling, extend_path, DetectedEngine,
     DetectedTool, Tooling,
 };
 pub use routing::RoutingEngine;

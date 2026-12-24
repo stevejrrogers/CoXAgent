@@ -2,6 +2,7 @@
 //! machine's capabilities and the settings UI can map roles to installed engines.
 
 use coxagent_application::config::EngineKind;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 /// A discovered engine binary on this machine.
@@ -36,6 +37,33 @@ pub fn resolve_binary(name: &str) -> Option<PathBuf> {
     let mut dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
     dirs.extend(fallback_dirs());
     find_binary(&dirs, name)
+}
+
+/// Add the well-known install homes to this process's `PATH`, so everything it
+/// spawns finds the tools discovery reports. A hub started by launchd or the
+/// app gets a bare system `PATH`, and without `npm` on it finished work was
+/// rejected as failing its tests. Call it once, at start.
+pub fn extend_path() {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    if let Some(extended) = with_missing_dirs(&path, fallback_dirs()) {
+        std::env::set_var("PATH", extended);
+    }
+}
+
+/// `path` with the existing `extra` dirs it lacks appended, so what the user
+/// put first keeps winning. `None` when there is nothing to add.
+fn with_missing_dirs(path: &OsStr, extra: Vec<PathBuf>) -> Option<OsString> {
+    let mut dirs: Vec<PathBuf> = std::env::split_paths(path).collect();
+    let before = dirs.len();
+    for dir in extra {
+        if dir.is_dir() && !dirs.contains(&dir) {
+            dirs.push(dir);
+        }
+    }
+    if dirs.len() == before {
+        return None;
+    }
+    std::env::join_paths(dirs).ok()
 }
 
 /// Install locations agent CLIs use that a GUI-inherited `PATH` omits.
@@ -247,6 +275,19 @@ fn is_executable_file(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_existing_missing_dirs_are_added_and_they_go_last() {
+        let present = std::env::temp_dir();
+        let absent = PathBuf::from("/no/such/dir");
+        let extra = vec![absent, PathBuf::from("/usr/bin"), present.clone()];
+        let path = with_missing_dirs(OsStr::new("/usr/bin:/bin"), extra).unwrap_or_default();
+        let dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
+        assert_eq!(dirs, [PathBuf::from("/usr/bin"), "/bin".into(), present]);
+
+        let nothing_new = with_missing_dirs(OsStr::new("/bin"), vec!["/bin".into()]);
+        assert_eq!(nothing_new, None);
+    }
 
     /// AC-adjacent: `workflow.sandbox` on Linux needs `bwrap` — the dashboard
     /// should be able to tell the operator whether it's installed, same as it
