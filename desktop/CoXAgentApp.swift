@@ -446,7 +446,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         hub?.terminate()
         for op in operators { op.terminate() }
     }
-    func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
+    // Closing the window must NOT kill the hub (2026-12-24): with `true`
+    // here, applicationWillTerminate ran and silently terminated the hub —
+    // the two unexplained "hub deaths" of Dec 20 were simply someone closing
+    // the window. The agents are a background service; the window is just a
+    // view of it. Cmd-Q / Quit still shuts everything down.
+    func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }
+
+    // Dock-icon click after the window was closed brings it back.
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows {
+            window.makeKeyAndOrderFront(nil)
+        }
+        return true
+    }
 
     // MARK: - WKUIDelegate: native panels for JS alert()/confirm()/prompt().
     // Without these, WKWebView silently returns default values — so in-app
