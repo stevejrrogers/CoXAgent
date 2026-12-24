@@ -899,6 +899,7 @@ pub async fn serve_full(
             "/api/projects/:pid/metrics/burndown",
             get(metrics_burndown_ep),
         )
+        .route("/api/projects/:pid/flow-metrics", get(flow_metrics_ep))
         .route("/api/projects/:pid/agent-evals", get(agent_evals_ep))
         .route("/api/projects/:pid/runner", get(runner_ep))
         .route("/api/projects/:pid/workers", get(workers_ep))

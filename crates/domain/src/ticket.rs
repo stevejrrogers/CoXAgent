@@ -99,6 +99,11 @@ pub struct Ticket {
     /// as brand new or ancient.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     created_at: Option<String>,
+    /// RFC3339 when the ticket first reached a terminal/delivered status
+    /// (Fixed/Done and onward). Stamped by the application at the delivery
+    /// choke points — the domain stays clock-free. First write wins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    resolved_at: Option<String>,
     /// Where uncommitted slot work was parked when a run died or the slot was
     /// reclaimed (CXA-F318). Guarded mutations live in `wip_checkpoint.rs`,
     /// which keeps the list capped; serde-defaulted so old tickets load clean.
@@ -156,6 +161,7 @@ impl Ticket {
             assignee: None,
             goal_id: None,
             created_at: None,
+            resolved_at: None,
             wip_checkpoints: Vec::new(),
             service_tag: None,
         })
@@ -352,6 +358,19 @@ impl Ticket {
     pub fn stamp_created_at(&mut self, at: impl Into<String>) {
         if self.created_at.is_none() {
             self.created_at = Some(at.into());
+        }
+    }
+
+    #[must_use]
+    pub fn resolved_at(&self) -> Option<&str> {
+        self.resolved_at.as_deref()
+    }
+
+    /// Mark WHEN delivery happened (first write wins) — flow metrics measure
+    /// created_at → resolved_at as the ticket's lead time.
+    pub fn stamp_resolved_at(&mut self, at: impl Into<String>) {
+        if self.resolved_at.is_none() {
+            self.resolved_at = Some(at.into());
         }
     }
 

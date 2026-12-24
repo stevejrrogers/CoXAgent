@@ -323,6 +323,9 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
                             _ => false,
                         };
                         if moved {
+                            // Flow metrics: this is THE delivery moment —
+                            // created_at → resolved_at is the lead time.
+                            t.stamp_resolved_at(crate::state::now_rfc3339());
                             note = Some(format!(
                                 "✅ PR #{number} was merged by a human — {ticket} closed and \
                                  un-parked to match."

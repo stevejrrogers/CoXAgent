@@ -738,3 +738,23 @@ mod radar_state_tests {
         assert_eq!(unknown[0].as_str(), Some("FEAT-A"));
     }
 }
+
+/// GET `/api/projects/:pid/flow-metrics` — delivery measured in tickets
+/// (SPEC C2): lead time, verdict latency, velocity, cost per delivered,
+/// runway. The honest replacement for the cycle scorecard headline.
+pub(super) async fn flow_metrics_ep(
+    State(app): State<AppState>,
+    Path(pid): Path<String>,
+) -> axum::response::Response {
+    let Some(p) = app.project(&pid).await else {
+        return not_found();
+    };
+    match p.store.load().await {
+        Ok(state) => Json(coxagent_application::metrics::flow_metrics(
+            &state,
+            &coxagent_application::state::now_rfc3339(),
+        ))
+        .into_response(),
+        Err(e) => internal_error(&e.to_string()),
+    }
+}

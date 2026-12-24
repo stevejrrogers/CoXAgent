@@ -109,7 +109,7 @@ Gates size/junk/js-scope; dọn version rewind (2.23→2.38, release_cut self-he
 
 ### Phase C — Un-park + ROI ⬜
 - **C1** (F-08): vòng đời parked — quá hạn ⇒ gom vào một phiên quyết của PO (giữ → rescue có ngân sách / bỏ → rejected có lý do).
-- **C2** (F-09): COX-F004 flow metrics thay cycle scorecard làm headline.
+- **C2** (F-09) ✅ API 2026-12-24: `Ticket.resolved_at` (stamp tại merge-sync — điểm giao hàng duy nhất) + `flow_metrics()` thuần (delivered 7/14d, velocity, lead-time median, PR→verdict median, cost/delivered — None khi toàn unmetered, runway_days cho C119) + `GET /flow-metrics`. Còn ⬜: tile Overview thay scorecard headline (kèm e2e goldens).
   **Hoàn thành khi:** backlog cox về < 10 parked; dashboard trả lời được "tuần này giao mấy ticket, mỗi cái bao nhiêu tiền" bằng một màn hình.
 
 ### Phase D — Lễ tân model nhúng ⬜ (F-10)
