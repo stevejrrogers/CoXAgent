@@ -51,7 +51,7 @@ pub mod fold_drift_source;
 pub use fold_drift_source::FoldDriftSourcePort;
 pub use pr_report::{NullPrReporter, PrOpen, PrReporterPort, StorePrReporter};
 pub use probe::{ApiProbePort, ApiProof};
-pub use screenshot::ScreenshotPort;
+pub use screenshot::{AppShot, ScreenshotPort};
 pub use secret_store::{NullSecretStore, SecretStorePort};
 pub use state_store::{
     mutate_shard, mutate_state, GitCheck, QuarantineEntry, ShardData, ShardKind, StateShard,

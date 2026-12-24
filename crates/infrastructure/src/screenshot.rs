@@ -72,8 +72,11 @@ pub struct ChromeScreenshot;
 
 #[async_trait::async_trait]
 impl coxagent_application::ports::outbound::ScreenshotPort for ChromeScreenshot {
-    async fn capture_app(&self, work_dir: &Path) -> Option<Vec<u8>> {
-        crate::simulator_shot::capture_ios_app(work_dir).await
+    async fn capture_app(
+        &self,
+        work_dir: &Path,
+    ) -> Vec<coxagent_application::ports::outbound::AppShot> {
+        crate::app_shot::capture_app(work_dir).await
     }
 
     async fn capture_dom(&self, url: &str) -> Option<String> {

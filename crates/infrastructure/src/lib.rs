@@ -4,6 +4,7 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+pub mod app_shot;
 pub mod archive_memory;
 pub mod archive_mongo;
 pub mod audit_chain;
@@ -29,7 +30,6 @@ pub mod pr_report;
 pub mod probe;
 pub mod proc;
 pub mod screenshot;
-pub mod simulator_shot;
 pub mod sql_auth;
 pub mod state;
 pub mod storage;

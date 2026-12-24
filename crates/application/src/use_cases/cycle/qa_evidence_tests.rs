@@ -119,17 +119,17 @@ async fn a_project_with_no_deploy_port_records_no_link_and_no_evidence() {
     );
 }
 
-/// Counts simulator captures; `None` ends the pass before any engine call.
-struct AppShot(Mutex<u32>);
+/// Counts simulator captures; no shots ends the pass before any engine call.
+struct FakeSimulator(Mutex<u32>);
 
 #[async_trait::async_trait]
-impl crate::ports::outbound::ScreenshotPort for AppShot {
+impl crate::ports::outbound::ScreenshotPort for FakeSimulator {
     async fn capture(&self, _: &str) -> Option<Vec<u8>> {
         panic!("a mobile app has no URL");
     }
-    async fn capture_app(&self, _: &std::path::Path) -> Option<Vec<u8>> {
+    async fn capture_app(&self, _: &std::path::Path) -> Vec<crate::ports::outbound::AppShot> {
         *self.0.lock().expect("lock") += 1;
-        None
+        Vec::new()
     }
 }
 
@@ -142,7 +142,7 @@ async fn mobile_visual_qa_runs_the_app_for_ui_tickets_only() {
             tickets: vec![ticket],
             ..ProjectState::default()
         };
-        let shot = Arc::new(AppShot(Mutex::new(0)));
+        let shot = Arc::new(FakeSimulator(Mutex::new(0)));
         let port: Arc<dyn crate::ports::outbound::ScreenshotPort> = shot.clone();
         let (_, uc) = evidence_uc(state, None);
         let uc = uc.with_shot(Some(port));
@@ -150,4 +150,75 @@ async fn mobile_visual_qa_runs_the_app_for_ui_tickets_only() {
         uc.visual_qa_app(&id, &mut report).await;
         assert_eq!(*shot.0.lock().expect("lock"), expected);
     }
+}
+
+struct TwoPlatforms;
+
+#[async_trait::async_trait]
+impl crate::ports::outbound::ScreenshotPort for TwoPlatforms {
+    async fn capture(&self, _: &str) -> Option<Vec<u8>> {
+        None
+    }
+    async fn capture_app(&self, _: &std::path::Path) -> Vec<crate::ports::outbound::AppShot> {
+        ["ios", "android"]
+            .map(|platform| crate::ports::outbound::AppShot {
+                platform,
+                png: platform.as_bytes().to_vec(),
+            })
+            .into()
+    }
+}
+
+/// Reports one defect and remembers the prompts it was given.
+struct PdEngine(Mutex<Vec<String>>);
+
+#[async_trait::async_trait]
+impl crate::ports::outbound::AgentEnginePort for PdEngine {
+    fn id(&self) -> &'static str {
+        "pd"
+    }
+    async fn run(
+        &self,
+        r: crate::ports::outbound::AgentRequest,
+    ) -> Result<crate::ports::outbound::AgentOutcome, crate::PortError> {
+        self.0.lock().expect("lock").push(r.task_prompt.clone());
+        let mut out = RoleAwareEngine.run(r).await?;
+        out.stdout = r#"[{"title":"Android: clipped title","description":"cut off"}]"#.to_owned();
+        Ok(out)
+    }
+}
+
+#[tokio::test]
+async fn both_platforms_are_reviewed_in_one_engine_run() {
+    let ticket = fixed_bug("COX-B001", true);
+    let id = ticket.id().clone();
+    let store = Arc::new(MemStore {
+        state: Mutex::new(ProjectState {
+            tickets: vec![ticket],
+            ..ProjectState::default()
+        }),
+    });
+    let engine = Arc::new(PdEngine(Mutex::new(Vec::new())));
+    let ws = tempfile::tempdir().expect("tmp");
+    let uc = RunCycleUseCase::new(
+        Arc::clone(&store),
+        Arc::clone(&engine),
+        Config::default(),
+        ws.path().to_path_buf(),
+        String::new(),
+    )
+    .with_shot(Some(Arc::new(TwoPlatforms)))
+    .with_files(Some(Arc::new(crate::test_fs::StdFsFiles)));
+    let mut report = crate::use_cases::cycle::CycleReport::default();
+    uc.visual_qa_app(&id, &mut report).await;
+
+    let prompts = engine.0.lock().expect("lock");
+    assert_eq!(prompts.len(), 1, "one paid review covers both platforms");
+    for platform in ["ios", "android"] {
+        let file = format!(".coxagent/ui-shot-{platform}.png");
+        assert!(prompts[0].contains(&file), "{}", prompts[0]);
+        let png = std::fs::read(ws.path().join(&file)).expect("shot on disk");
+        assert_eq!(png, platform.as_bytes());
+    }
+    assert_eq!(report.bugs_filed.len(), 1);
 }

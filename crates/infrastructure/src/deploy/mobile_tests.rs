@@ -80,7 +80,7 @@ async fn output_of(cmd: &str, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-fn android_sdk() -> Option<PathBuf> {
+pub(crate) fn android_sdk() -> Option<PathBuf> {
     let from_env = ["ANDROID_HOME", "ANDROID_SDK_ROOT"]
         .iter()
         .filter_map(std::env::var_os)
@@ -157,7 +157,7 @@ fn gradle_step(root: &Path, dir: &Path, host: &MobileHost) -> Option<TestStep> {
     Some(TestStep::new("env", &args))
 }
 
-fn is_android(dir: &Path) -> bool {
+pub(crate) fn is_android(dir: &Path) -> bool {
     [
         "build.gradle",
         "build.gradle.kts",

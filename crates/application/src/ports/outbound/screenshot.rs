@@ -7,6 +7,14 @@
 
 use async_trait::async_trait;
 
+/// A mobile app's first screen after launch.
+#[derive(Debug, Clone)]
+pub struct AppShot {
+    /// `ios` or `android`.
+    pub platform: &'static str,
+    pub png: Vec<u8>,
+}
+
 #[async_trait]
 pub trait ScreenshotPort: Send + Sync {
     /// Capture `url` as a PNG. `None` = could not capture (no browser,
@@ -20,9 +28,10 @@ pub trait ScreenshotPort: Send + Sync {
         None
     }
 
-    /// Build the mobile app in `work_dir`, run it on a simulator and capture
-    /// its first screen. `None` = not a mobile app, or it could not run here.
-    async fn capture_app(&self, _work_dir: &std::path::Path) -> Option<Vec<u8>> {
-        None
+    /// Build the mobile app in `work_dir` and capture it on a simulator, once
+    /// per platform it ships for. Empty = not a mobile app, or it could not
+    /// run here.
+    async fn capture_app(&self, _work_dir: &std::path::Path) -> Vec<AppShot> {
+        Vec::new()
     }
 }
