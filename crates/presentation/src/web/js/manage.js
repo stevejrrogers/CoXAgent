@@ -208,7 +208,8 @@ function renderMgPeople(){
       </select></div>`;}).join("")||'<div class="empty">no users</div>'}</div>`;
 }
 async function mgSetRole(username,role,name){
-  try{const r=await fetch("/api/auth/users/"+encodeURIComponent(username),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,email:"",role})});
+  const email=((MG&&MG.users||[]).find(u=>u.username===username)||{}).email||"";
+  try{const r=await fetch("/api/auth/users/"+encodeURIComponent(username),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,email,role})});
     if(r.ok)toasty(username+" → "+role,"ok");else toasty("Failed: "+await r.text(),"err");}catch(e){}
   MG=null;renderManage();
 }

@@ -40,6 +40,9 @@ struct StoredUser {
     /// Project ids this user is assigned to work on.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     projects: Vec<String>,
+    /// A locked account keeps its data but cannot sign in or use its tokens.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    locked: bool,
 }
 
 /// One stored API token: label, role, SHA-256 hex of the secret, created-at.
@@ -175,6 +178,7 @@ impl FileAuthService {
             Some(existing) => {
                 existing.hash = hash;
                 existing.role = AuthRole::Super;
+                existing.locked = false;
             }
             None => file.users.push(StoredUser {
                 username: username.to_owned(),
@@ -184,6 +188,7 @@ impl FileAuthService {
                 role: AuthRole::Super,
                 totp_secret: None,
                 projects: Vec::new(),
+                locked: false,
             }),
         }
         let text = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
@@ -258,19 +263,39 @@ impl FileAuthService {
         Some(secret)
     }
 
-    /// The project memberships `owner` holds right now, or empty when the
-    /// account is gone — a deleted member's personal token fails closed.
-    fn owner_projects(&self, owner: &str) -> Vec<String> {
-        self.users
-            .lock()
-            .ok()
-            .and_then(|users| {
-                users
-                    .iter()
-                    .find(|u| u.username == owner)
-                    .map(|u| u.projects.clone())
-            })
-            .unwrap_or_default()
+    /// The live role and memberships of an account; `None` when it is gone
+    /// or locked, which is what makes its personal tokens fail closed.
+    fn active_account(&self, username: &str) -> Option<(AuthRole, Vec<String>)> {
+        let users = self.users.lock().ok()?;
+        let user = users.iter().find(|u| u.username == username && !u.locked)?;
+        Some((user.role, user.projects.clone()))
+    }
+
+    fn open_session(&self, username: &str, role: AuthRole) -> Option<String> {
+        let token = mint_token();
+        let session = Session {
+            user: AuthUser {
+                username: username.to_owned(),
+                name: String::new(),
+                email: String::new(),
+                role,
+                projects: Vec::new(),
+            },
+            expires: now_unix() + session_lifetime().as_secs(),
+            label: String::new(),
+            at: now_rfc3339(),
+        };
+        self.sessions.lock().ok()?.insert(token.clone(), session);
+        self.persist_sessions();
+        Some(token)
+    }
+
+    /// Sign `username` out everywhere.
+    fn end_sessions_of(&self, username: &str) {
+        if let Ok(mut sessions) = self.sessions.lock() {
+            sessions.retain(|_, s| s.user.username != username);
+        }
+        self.persist_sessions();
     }
 
     /// The workspace-relative default location for the user file.
@@ -278,6 +303,15 @@ impl FileAuthService {
     pub fn default_path(base: &Path) -> PathBuf {
         base.join("auth.json")
     }
+}
+
+/// Whether taking `username` away would leave nobody able to administer the hub.
+fn is_last_admin(users: &[StoredUser], username: &str) -> bool {
+    let is_admin = |u: &StoredUser| matches!(u.role, AuthRole::Admin | AuthRole::Super);
+    users.iter().any(|u| u.username == username && is_admin(u))
+        && !users
+            .iter()
+            .any(|u| u.username != username && is_admin(u) && !u.locked)
 }
 
 /// Hash a password with Argon2id and a fresh random salt (PHC string output).
@@ -350,9 +384,9 @@ impl AuthPort for FileAuthService {
             Argon2::default()
                 .verify_password(password.as_bytes(), &parsed)
                 .ok()?;
-            Some((user.role, user.totp_secret.clone()))
+            Some((user.role, user.totp_secret.clone(), user.locked))
         });
-        let Some((role, totp_secret)) = verified else {
+        let Some((role, totp_secret, locked)) = verified else {
             self.record_failure(username);
             return LoginResult::Denied;
         };
@@ -368,28 +402,16 @@ impl AuthPort for FileAuthService {
             }
         }
         self.clear_failures(username);
-        let token = mint_token();
-        let session = Session {
-            user: AuthUser {
-                username: username.to_owned(),
-                name: String::new(),
-                email: String::new(),
-                role,
-                projects: Vec::new(),
-            },
-            expires: now_unix() + session_lifetime().as_secs(),
-            label: String::new(),
-            at: now_rfc3339(),
-        };
-        match self.sessions.lock() {
-            Ok(mut s) => {
-                s.insert(token.clone(), session);
-                drop(s);
-                self.persist_sessions();
-                LoginResult::Ok(token)
-            }
-            Err(_) => LoginResult::Denied,
+        if locked {
+            return LoginResult::Denied;
         }
+        self.open_session(username, role)
+            .map_or(LoginResult::Denied, LoginResult::Ok)
+    }
+
+    async fn issue_session(&self, username: &str) -> Option<String> {
+        let (role, _) = self.active_account(username)?;
+        self.open_session(username, role)
     }
 
     async fn user_for(&self, token: &str) -> Option<AuthUser> {
@@ -411,7 +433,7 @@ impl AuthPort for FileAuthService {
         // and both stare at a correct-looking config (found live in the hybrid
         // role-play test). Deleted users lose their sessions the same way.
         let users = self.users.lock().ok()?;
-        let stored = users.iter().find(|u| u.username == username)?;
+        let stored = users.iter().find(|u| u.username == username && !u.locked)?;
         Some(AuthUser {
             username: stored.username.clone(),
             name: stored.name.clone(),
@@ -474,21 +496,20 @@ impl AuthPort for FileAuthService {
             let tokens = self.tokens.lock().ok()?;
             tokens.iter().find(|t| ct_eq(&t.hash, &hash))?.clone()
         };
-        // A personal token resolves its owner's project memberships LIVE —
-        // never a mint-time snapshot — so unassigning a project (or deleting
-        // the owner's account) revokes the token's project reach on the very
-        // next call, with no re-mint. A missing owner fails closed to no
-        // projects. Service tokens (owner '') stay hub-wide for their role.
-        let projects = if stored.owner.is_empty() {
-            Vec::new()
+        // A personal token IS its owner: role and memberships are read live, so
+        // a demotion, a lock or a deletion reaches the token on its very next
+        // call. Service tokens (owner '') keep the role they were minted with
+        // and no projects.
+        let (role, projects) = if stored.owner.is_empty() {
+            (stored.role, Vec::new())
         } else {
-            self.owner_projects(&stored.owner)
+            self.active_account(&stored.owner)?
         };
         Some(AuthUser {
             username: format!("svc:{}", stored.label),
             name: String::new(),
             email: String::new(),
-            role: stored.role,
+            role,
             projects,
         })
     }
@@ -565,21 +586,19 @@ impl AuthPort for FileAuthService {
             let Ok(mut users) = self.users.lock() else {
                 return false;
             };
-            match users.iter_mut().find(|u| u.username == username) {
-                Some(existing) => {
-                    existing.hash = hash;
-                    existing.role = role;
-                }
-                None => users.push(StoredUser {
-                    username: username.to_owned(),
-                    hash,
-                    name: String::new(),
-                    email: String::new(),
-                    role,
-                    totp_secret: None,
-                    projects: Vec::new(),
-                }),
+            if users.iter().any(|u| u.username == username) {
+                return false;
             }
+            users.push(StoredUser {
+                username: username.to_owned(),
+                hash,
+                name: String::new(),
+                email: String::new(),
+                role,
+                totp_secret: None,
+                projects: Vec::new(),
+                locked: false,
+            });
         }
         self.persist().is_ok()
     }
@@ -623,7 +642,38 @@ impl AuthPort for FileAuthService {
             };
             u.hash = hash;
         }
+        self.end_sessions_of(username);
         self.persist().is_ok()
+    }
+
+    async fn set_locked(&self, username: &str, locked: bool) -> bool {
+        {
+            let Ok(mut users) = self.users.lock() else {
+                return false;
+            };
+            if locked && is_last_admin(&users, username) {
+                return false;
+            }
+            let Some(u) = users.iter_mut().find(|u| u.username == username) else {
+                return false;
+            };
+            u.locked = locked;
+        }
+        self.end_sessions_of(username);
+        self.persist().is_ok()
+    }
+
+    async fn locked_users(&self) -> Vec<String> {
+        self.users.lock().map_or_else(
+            |_| Vec::new(),
+            |users| {
+                users
+                    .iter()
+                    .filter(|u| u.locked)
+                    .map(|u| u.username.clone())
+                    .collect()
+            },
+        )
     }
 
     async fn delete_user(&self, username: &str) -> bool {
@@ -636,19 +686,16 @@ impl AuthPort for FileAuthService {
                 return false;
             }
             // Never remove the last admin/super — that would lock everyone out.
-            let is_admin_tier = |r: AuthRole| matches!(r, AuthRole::Admin | AuthRole::Super);
-            let admins_left = users
-                .iter()
-                .filter(|u| is_admin_tier(u.role) && u.username != username)
-                .count();
-            let removing_admin = users
-                .iter()
-                .any(|u| u.username == username && is_admin_tier(u.role));
-            if removing_admin && admins_left == 0 {
+            if is_last_admin(&users, username) {
                 return false;
             }
             users.retain(|u| u.username != username);
         }
+        // Left behind, these would belong to whoever takes the name next.
+        if let Ok(mut tokens) = self.tokens.lock() {
+            tokens.retain(|t| t.owner != username);
+        }
+        self.end_sessions_of(username);
         self.persist().is_ok()
     }
 
@@ -974,10 +1021,9 @@ mod tests {
         let after = svc.principal_for_bearer(&secret).await.expect("resolve");
         assert_eq!(after.projects, vec!["proj-b"]);
 
-        // Fail closed: deleting the owner leaves the token project-less.
+        // Fail closed: the token dies with its owner.
         assert!(svc.delete_user("lead").await);
-        let orphan = svc.principal_for_bearer(&secret).await.expect("resolve");
-        assert!(orphan.projects.is_empty(), "a deleted owner fails closed");
+        assert!(svc.principal_for_bearer(&secret).await.is_none());
     }
 
     #[tokio::test]

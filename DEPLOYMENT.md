@@ -189,6 +189,13 @@ How it runs, by role:
 | `COXAGENT_AUDIT_STREAM_FILE` | unset | Also append every audit record to this file, one JSON object per line, for a log collector (Splunk, Elastic, Fluent Bit) to tail. The hub refuses to start if it cannot write there |
 | `COXAGENT_AUDIT_RETENTION_DAYS` | unset | Delete audit rows in Postgres after this many days |
 
+**Someone leaves:** lock their account (Access, the padlock beside their name, or
+`POST /api/auth/users/:username/lock`). Their sessions and personal tokens stop
+at the next request on every hub sharing the database, and nothing they made is
+lost. Service tokens belong to nobody, so revoke separately any they knew.
+A password change signs out every other device but leaves personal tokens alone.
+Nobody can change an account above their own role, or hand out a role above it.
+
 ## SSO / OIDC (optional)
 
 CoXAgent speaks standard OpenID Connect (authorization-code + PKCE). It is

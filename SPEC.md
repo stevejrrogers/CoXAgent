@@ -137,7 +137,7 @@ Mục tiêu: đội bảo mật và vận hành của một công ty lớn duy�
 
 - **G1 · Vệ sinh repo** 🔶: ✅ bỏ session, chat, backup khỏi git và gate chặn; ✅ sửa luật quét token Slack không bao giờ khớp. ⬜ (người) đổi mật khẩu Postgres đã nằm trong lịch sử public, bật mật khẩu MongoDB, chỉ mở cổng DB cho máy cần; ⬜ (người) chọn repo public hay private.
 - **G2 · Phiên và audit** ✅ 2026-12-24: một thời hạn đăng nhập cho cookie và máy chủ (`COXAGENT_SESSION_HOURS`, trước đó máy chủ giữ 30 ngày); audit chảy ra file JSON từng dòng cho SIEM (`COXAGENT_AUDIT_STREAM_FILE`).
-- **G3 · Vòng đời tài khoản** ⬜: SCIM 2.0 tạo và khoá user từ IdP; khoá user thì mọi phiên và token chết trong 1 phút; bắt buộc 2FA theo space.
+- **G3 · Vòng đời tài khoản** 🔶: ✅ 2026-12-25 khoá user: mọi phiên và token cá nhân chết ngay ở request kế tiếp, trên mọi hub chung database; đổi mật khẩu đăng xuất mọi thiết bị khác; token cá nhân theo quyền hiện tại của chủ. ✅ không ai cấp hay đụng được quyền cao hơn mình; link mời không ghi đè tài khoản có sẵn. ⬜ SCIM 2.0 tạo và khoá user từ IdP; ⬜ bắt buộc 2FA theo space.
 - **G4 · Bí mật** ⬜: API key và token forge mã hoá khi lưu, khoá lấy từ KMS hoặc file; không còn mật khẩu mặc định trong script.
 - **G5 · Chuỗi cung ứng** ⬜: SBOM và chữ ký cho mỗi bản phát hành; `SECURITY.md`, `LICENSE`.
 - **G6 · Vận hành** ⬜: đo RPO và RTO bằng diễn tập khôi phục thật; hub khởi động dưới 60 giây với 5 project (đo 2026-12-24: hơn 4 phút khi máy quá tải); nâng cấp có lùi bản.

@@ -122,6 +122,18 @@ impl AuthRole {
         matches!(self, Self::Super | Self::Admin | Self::Qa | Self::Reviewer) || self.is_lead()
     }
 
+    /// Whether this role may create, change, lock or remove an account holding
+    /// `other`, or hand that role out. Nobody reaches above themselves: a lead
+    /// who could reset an admin's password would be an admin.
+    #[must_use]
+    pub fn may_administer(self, other: Self) -> bool {
+        match self {
+            Self::Super => true,
+            Self::Admin => !other.is_super(),
+            lead => lead.is_lead() && !matches!(other, Self::Super | Self::Admin),
+        }
+    }
+
     /// Hub-wide super admin (cross-space power).
     #[must_use]
     pub fn is_super(self) -> bool {
@@ -379,6 +391,21 @@ mod role_tests {
     }
 
     #[test]
+    fn nobody_administers_an_account_above_their_own() {
+        use AuthRole::{Admin, Be, Manager, Super, TechLead};
+        for role in AuthRole::all() {
+            assert!(Super.may_administer(*role));
+            assert_eq!(Admin.may_administer(*role), *role != Super);
+            assert_eq!(
+                Manager.may_administer(*role),
+                !matches!(role, Super | Admin)
+            );
+            assert!(!Be.may_administer(*role));
+        }
+        assert!(TechLead.may_administer(Manager));
+    }
+
+    #[test]
     fn super_is_the_only_hub_wide_role() {
         assert!(AuthRole::Super.is_super());
         assert!(AuthRole::Super.can_manage());
@@ -545,8 +572,9 @@ pub trait AuthPort: Send + Sync {
     /// List user accounts (usernames + roles, never hashes).
     async fn list_users(&self) -> Vec<AuthUser>;
 
-    /// Create (or update the password/role of) a user account. Returns `false`
-    /// if the input is invalid or persistence fails.
+    /// Create a user account. Returns `false` if the name is taken, the input is
+    /// invalid or persistence fails — never touching an existing account, whose
+    /// name anyone holding an invite could otherwise claim.
     async fn create_user(&self, username: &str, password: &str, role: AuthRole) -> bool;
 
     /// Update a user's profile (display `name`, `email`) and, when `role` is
@@ -568,7 +596,19 @@ pub trait AuthPort: Send + Sync {
         false
     }
 
-    /// Remove a user account. Returns `false` if it does not exist or removing
+    /// Lock or unlock an account. Locking signs it out everywhere and stops its
+    /// personal tokens at their next call; nothing is deleted. Returns `false`
+    /// if it does not exist or is the last admin.
+    async fn set_locked(&self, _username: &str, _locked: bool) -> bool {
+        false
+    }
+
+    /// The accounts that are locked.
+    async fn locked_users(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Remove a user account and its personal tokens. Returns `false` if it does not exist or removing
     /// it would leave no admin (the last admin cannot be deleted).
     async fn delete_user(&self, username: &str) -> bool;
 

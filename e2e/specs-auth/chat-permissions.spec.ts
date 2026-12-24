@@ -2,7 +2,7 @@
 // produce, because there every caller is both author and admin. Provisioning
 // strategy mirrors rbac-viewer.spec.ts: the fresh boot knows only `adminos`,
 // so this spec creates its member-tier user through the admin API at runtime
-// (create_user is idempotent, so reruns never conflict).
+// (the state is wiped on every boot, so the name is always free).
 //
 // The rules under test, each server-side (auth_mw lets member-tier writes
 // through to the handlers — /api/chat/send is carved out for any signed-in
@@ -119,7 +119,14 @@ test('chat ergonomics permissions: author-only edit, admin-delete carve-out, own
   ).toBe(400);
 
   // The admin CAN pin in the owner-less channel — on a live message.
-  const live = after.find((m) => !m.deleted && m.id);
+  const adminSent = await page.request.post('/api/chat/send', {
+    data: { body: 'CXA-F367 admin pin drill', channel: 'general' },
+  });
+  expect(adminSent.status()).toBe(200);
+  const current = (await (
+    await page.request.get('/api/chat/messages?channel=general&limit=20')
+  ).json()) as typeof after;
+  const live = current.find((m) => !m.deleted && m.id);
   const liveId = (live as { id: string }).id;
   const pinResp = await page.request.post(`/api/chat/messages/${liveId}/pin`, {
     data: {},

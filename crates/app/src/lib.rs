@@ -2369,7 +2369,9 @@ pub(crate) fn spawn_worktree_janitor(work_dir: std::path::PathBuf) {
 /// files — but never while a build holds a fresh `.cargo-lock`.
 fn sweep_target_dir(target: &std::path::Path, now: std::time::SystemTime, force: bool) -> u64 {
     const TARGET_CAP_BYTES: u64 = 20 * 1024 * 1024 * 1024;
-    if !target.is_dir() {
+    // Never the build this very process runs from: a test server serving its
+    // own repository deleted its binary halfway through the suite.
+    if !target.is_dir() || std::env::current_exe().is_ok_and(|exe| exe.starts_with(target)) {
         return 0;
     }
     let building_recently = ["debug", "release"].iter().any(|prof| {

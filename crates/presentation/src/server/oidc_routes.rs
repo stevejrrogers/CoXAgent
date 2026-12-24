@@ -190,11 +190,8 @@ pub(super) async fn oidc_callback(
         )
         .await;
     let Some(token) = auth.issue_session(&username).await else {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "oidc: could not issue session",
-        )
-            .into_response();
+        audit_push(&app.audit, &username, "failed login (sso)".to_owned(), 403).await;
+        return (StatusCode::FORBIDDEN, "oidc: this account cannot sign in").into_response();
     };
     audit_push(&app.audit, &username, "login (sso)".to_owned(), 200).await;
     // SameSite=Lax so the cookie survives the cross-site redirect back from the

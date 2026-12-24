@@ -245,6 +245,13 @@ pub(super) async fn invite_create_ep(
     Json(req): Json<InviteCreateReq>,
 ) -> axum::response::Response {
     let by = resolve_username(&app, &headers).await;
+    let role = match role_from_strict(req.role.as_deref()) {
+        Ok(role) => role,
+        Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),
+    };
+    if let Err(refusal) = may_grant(&app, &headers, role).await {
+        return refusal;
+    }
     // A normal admin may only invite into projects of THEIR spaces; the super
     // admin is unrestricted. (No spaces defined yet = legacy single-space mode,
     // unrestricted for any admin.)
@@ -270,7 +277,7 @@ pub(super) async fn invite_create_ep(
     );
     let invite = Invite {
         token: token.clone(),
-        role: req.role.unwrap_or_else(|| "viewer".to_owned()),
+        role: role.as_str().to_owned(),
         projects: req.projects,
         created_by: by,
         created_at: coxagent_application::state::now_rfc3339(),
@@ -420,11 +427,7 @@ pub(super) async fn join_ep(
     // Sign them straight in (no 2FA on a brand-new account).
     match auth.login(&username, &req.password, None).await {
         coxagent_application::LoginResult::Ok(token) => {
-            let cookie = format!(
-                "{SESSION_COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={}{}",
-                coxagent_application::session_policy::session_lifetime().as_secs(),
-                cookie_secure(&headers)
-            );
+            let cookie = session_cookie(&token, &headers);
             (
                 [(header::SET_COOKIE, cookie)],
                 Json(serde_json::json!({"ok":true})),
@@ -717,7 +720,7 @@ pub(super) async fn manage_space_detail_ep(
         })
         .map(|u| {
             serde_json::json!({
-                "username": u.username, "name": u.name, "role": u.role.as_str(),
+                "username": u.username, "name": u.name, "email": u.email, "role": u.role.as_str(),
                 "is_space_admin": space.admins.iter().any(|a| a.eq_ignore_ascii_case(&u.username)),
                 "spend": user_spend.get(&u.username).copied().unwrap_or(0.0),
             })
@@ -772,7 +775,7 @@ pub(super) async fn workspace_overview_ep(State(app): State<AppState>) -> axum::
             .list_users()
             .await
             .into_iter()
-            .map(|u| serde_json::json!({"username": u.username, "name": u.name, "role": u.role.as_str(), "projects": u.projects}))
+            .map(|u| serde_json::json!({"username": u.username, "name": u.name, "email": u.email, "role": u.role.as_str(), "projects": u.projects}))
             .collect::<Vec<_>>(),
         None => Vec::new(),
     };
@@ -919,7 +922,7 @@ pub(super) async fn manage_overview_ep(
         "spaces": spaces_json,
         "unassigned_projects": unassigned,
         "users": users.iter().map(|u| serde_json::json!({
-            "username": u.username, "name": u.name, "role": u.role.as_str(),
+            "username": u.username, "name": u.name, "email": u.email, "role": u.role.as_str(),
             "projects": u.projects,
             "spend": user_spend.get(&u.username).copied().unwrap_or(0.0),
         })).collect::<Vec<_>>(),

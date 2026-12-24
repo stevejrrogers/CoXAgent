@@ -78,6 +78,7 @@ pub(crate) const ROUTES: &[RouteSpec] = &[
     route("/api/auth/tokens/:label", &["delete"]),
     route("/api/auth/users", &["get", "post"]),
     route("/api/auth/users/:username", &["delete", "patch"]),
+    route("/api/auth/users/:username/lock", &["post"]),
     route("/api/auth/users/:username/password", &["post"]),
     route("/api/chat/channel/:cid/topic", &["get", "patch"]),
     route("/api/chat/channels", &["get", "post"]),

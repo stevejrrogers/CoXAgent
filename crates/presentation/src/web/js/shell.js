@@ -661,11 +661,11 @@ function renderUsers(){
       const display=hasName?esc(u.name.trim()):esc(u.username);
       const sub=[hasName?'@'+esc(u.username):'',u.email?esc(u.email):''].filter(Boolean).join(' · ');
       return `<div class="memrow"><div class="memav" style="background:${grad}">${esc(av)}</div>
-        <div class="meminfo"><div class="memname">${display}${me?'<span class="memyou">you</span>':''}<span class="memrole ${admin?'admin':'viewer'}">${esc(roleLabel(u.role))}</span>${u.twofa?'<span class="mem2fa">2FA</span>':''}</div>
+        <div class="meminfo"><div class="memname">${display}${me?'<span class="memyou">you</span>':''}<span class="memrole ${admin?'admin':'viewer'}">${esc(roleLabel(u.role))}</span>${u.twofa?'<span class="mem2fa">2FA</span>':''}${u.locked?'<span class="memlocked">Locked</span>':''}</div>
           ${sub?`<div class="memsub">${sub}</div>`:''}
           <div class="memchips">${chips}${addSel}</div></div>
         <div class="memacts"><button class="memicon" onclick="editUser('${un}')" title="Edit user"><i class="ti ti-pencil"></i></button>
-        ${me?'':`<button class="memicon danger" onclick="deleteUser('${un}')" title="Remove account"><i class="ti ti-trash"></i></button>`}</div></div>`;}).join("");
+        ${me?'':`<button class="memicon" onclick="lockUser('${un}',${!u.locked})" title="${u.locked?'Unlock account':'Lock account'}"><i class="ti ti-${u.locked?'lock-open':'lock'}"></i></button><button class="memicon danger" onclick="deleteUser('${un}')" title="Remove account"><i class="ti ti-trash"></i></button>`}</div></div>`;}).join("");
   }).catch(()=>{list.innerHTML='<div class="empty">unable to load users</div>';});
 }
 // Multi-select project checkboxes for the create form (a user can join many).
@@ -1223,11 +1223,19 @@ async function saveUser(){if(!EU_USER)return;
 async function resetUserPassword(){if(!EU_USER)return;
   const pass=document.getElementById("eu-pass").value;
   const msg=document.getElementById("eu-msg");
-  if(pass.length<4){msg.textContent="Password too short (min 4).";return;}
+  if(pass.length<8){msg.textContent="Password too short (min 8).";return;}
   try{const r=await fetch("/api/auth/users/"+encodeURIComponent(EU_USER)+"/password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:pass})});
     if(r.ok){document.getElementById("eu-pass").value="";msg.style.color="var(--green)";msg.textContent="Password reset ✓";}
     else{msg.style.color="var(--red)";msg.textContent=await r.text()||"Failed.";}
   }catch(e){msg.style.color="var(--red)";msg.textContent="Network error.";}
+}
+async function lockUser(un,locked){
+  const username=decodeURIComponent(un);
+  if(locked&&!await coxModal({title:"Lock account",message:"Lock \""+username+"\"? They are signed out everywhere and their tokens stop working. Nothing is deleted.",danger:true,confirmText:"Lock"}))return;
+  try{const r=await fetch("/api/auth/users/"+un+"/lock",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({locked})});
+    if(r.ok)toasty(locked?"Account locked":"Account unlocked","ok");else toasty(await r.text()||"Failed.","err");
+  }catch(e){toastCopy("error.network",{where:"account lock"},{type:"err"});}
+  renderUsers();
 }
 async function deleteUser(username){if(!await coxModal({title:"Remove account",message:"Delete account \""+username+"\"? This cannot be undone.",danger:true,confirmText:"Remove"}))return;try{const r=await fetch("/api/auth/users/"+username,{method:"DELETE"});if(!r.ok)document.getElementById("usr-err").textContent=await r.text();renderUsers();}catch(e){}}
 async function assignUser(pid,username){try{await fetch("/api/projects/"+pid+"/members",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:decodeURIComponent(username)})});renderUsers();}catch(e){}}

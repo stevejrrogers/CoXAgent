@@ -34,6 +34,7 @@ use crate::middleware::{
     auth_rate_max, auth_rate_window, cors_layer, rate_limit_mw, telemetry_mw, RateLimiter,
 };
 
+mod account_admin;
 mod alerts;
 mod approval_policy;
 mod archive;
@@ -87,6 +88,7 @@ mod user_keys;
 pub mod wire_registry;
 mod work;
 
+use account_admin::*;
 use alerts::*;
 use approval_policy::*;
 use assets::*;
@@ -769,6 +771,7 @@ pub async fn serve_full(
             "/api/auth/users/:username/password",
             post(reset_password_ep),
         )
+        .route("/api/auth/users/:username/lock", post(lock_user_ep))
         .route("/api/audit-log", get(audit_log_ep))
         .route("/api/audit-log/verify", get(manage::audit_verify_ep))
         .route("/api/people-analytics", get(people_analytics_ep))
@@ -1545,6 +1548,8 @@ fn bad_request_error(msg: &str) -> axum::response::Response {
         .into_response()
 }
 
+#[cfg(test)]
+mod account_admin_tests;
 #[cfg(test)]
 mod alerts_tests;
 #[cfg(test)]

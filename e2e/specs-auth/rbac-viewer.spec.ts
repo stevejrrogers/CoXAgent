@@ -10,8 +10,7 @@ const VIEWER_PASSWORD = 'ViewerPass_12345';
 // boot (build_auth provisions just the admin from env; state is wiped per
 // run). This spec creates its own isolated viewer through the admin API at
 // runtime instead of depending on state left by another file or run.
-// create_user on the backend is idempotent (existing username -> hash/role
-// updated), so re-running never conflicts with a previously-persisted record.
+// The state is wiped on every boot, so the name is free on every run.
 test('viewer can read but writes are forbidden', async ({ page }) => {
   // Admin session cookie for provisioning.
   const admin = await apiLogin(page.request);

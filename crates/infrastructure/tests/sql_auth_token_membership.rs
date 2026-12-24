@@ -107,7 +107,7 @@ async fn unassigning_a_project_revokes_the_token_on_the_next_call_without_a_re_m
 }
 
 #[tokio::test]
-async fn deleting_the_owner_fails_closed_to_no_project_access() {
+async fn a_personal_token_dies_with_its_owner() {
     let Some(db) = common::claim_or_skip().await else {
         return;
     };
@@ -131,15 +131,7 @@ async fn deleting_the_owner_fails_closed_to_no_project_access() {
         .expect("mint the personal token");
 
     assert!(svc.delete_user(&owner).await);
-    // The token still resolves (so the gate can answer with a principal)
-    // but carries NO projects — a deleted member's token keeps no ghost
-    // memberships, so every per-project route refuses it.
-    let orphan = svc.principal_for_bearer(&secret).await.expect("resolve");
-    assert!(
-        orphan.projects.is_empty(),
-        "a deleted owner's token must fail closed: {:?}",
-        orphan.projects
-    );
+    assert!(svc.principal_for_bearer(&secret).await.is_none());
 }
 
 #[tokio::test]

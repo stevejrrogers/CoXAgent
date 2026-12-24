@@ -12,11 +12,13 @@ use async_trait::async_trait;
 use coxagent_application::auth::{
     AuthPort, AuthRole, AuthUser, LoginResult, SessionInfo, TokenInfo,
 };
-use coxagent_application::session_policy::session_lifetime;
 use deadpool_postgres::Pool;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
+
+mod sessions;
+use sessions::Session;
 
 use crate::auth::{hash_password, mint_token, now_rfc3339, sha256_hex, unix_now};
 
@@ -35,6 +37,8 @@ CREATE TABLE IF NOT EXISTS auth_users (
 );
 ALTER TABLE auth_users ADD COLUMN IF NOT EXISTS name  TEXT NOT NULL DEFAULT '';
 ALTER TABLE auth_users ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT '';
+ALTER TABLE auth_users ADD COLUMN IF NOT EXISTS locked BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE auth_users ADD COLUMN IF NOT EXISTS epoch  BIGINT NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS auth_tokens (
     label   TEXT PRIMARY KEY,
     role    TEXT NOT NULL,
@@ -49,33 +53,8 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
     expires  BIGINT NOT NULL,
     label    TEXT NOT NULL DEFAULT '',
     at       TEXT NOT NULL DEFAULT ''
-);";
-
-struct Session {
-    user: AuthUser,
-    expires: Instant,
-    label: String,
-    at: String,
-}
-
-/// The durable session record when sessions live in Redis (native-TTL keys).
-#[derive(serde::Serialize, serde::Deserialize)]
-struct SessionRec {
-    username: String,
-    role: String,
-    #[serde(default)]
-    label: String,
-    #[serde(default)]
-    at: String,
-    /// Wall-clock expiry (unix secs) — lets a restart rebuild the deadline even
-    /// though Redis also auto-expires the key.
-    expires: u64,
-}
-
-/// Redis key for one session token.
-fn session_key(token: &str) -> String {
-    format!("cox:auth:session:{token}")
-}
+);
+ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS epoch BIGINT NOT NULL DEFAULT 0;";
 
 #[derive(Default)]
 struct Attempts {
@@ -137,287 +116,6 @@ impl SqlAuthService {
         Ok(self)
     }
 
-    /// Restore live sessions into the in-memory cache. Must be called after any
-    /// `with_redis`, so the correct backend is queried.
-    pub async fn restore_sessions(&self) {
-        self.load_sessions().await;
-    }
-
-    async fn redis_conn(&self) -> Option<redis::aio::MultiplexedConnection> {
-        self.redis
-            .as_ref()?
-            .get_multiplexed_async_connection()
-            .await
-            .ok()
-    }
-
-    /// Rebuild one cache entry from a durable record's fields.
-    fn cache_session(
-        &self,
-        token: String,
-        username: String,
-        role: AuthRole,
-        label: String,
-        at: String,
-        remaining: u64,
-    ) {
-        if let Ok(mut sessions) = self.sessions.lock() {
-            sessions.insert(
-                token,
-                Session {
-                    user: AuthUser {
-                        username,
-                        name: String::new(),
-                        email: String::new(),
-                        role,
-                        projects: Vec::new(),
-                    },
-                    expires: Instant::now() + Duration::from_secs(remaining),
-                    label,
-                    at,
-                },
-            );
-        }
-    }
-
-    /// Read a live session's username from the in-memory cache, pruning it when
-    /// expired. `None` when the token is unknown locally or past its deadline.
-    fn cached_username(&self, token: &str) -> Option<String> {
-        let mut sessions = self.sessions.lock().ok()?;
-        let session = sessions.get(token)?;
-        if session.expires <= Instant::now() {
-            sessions.remove(token);
-            return None;
-        }
-        Some(session.user.username.clone())
-    }
-
-    /// Pull a session the local cache is missing from the shared durable store,
-    /// populate the cache, and return its username. `None` when no live session
-    /// exists there either.
-    ///
-    /// This is what makes the four-service split validate correctly: the gateway
-    /// mints the login cookie and writes the session to the shared store, but a
-    /// realtime (or a second gateway replica) that was already running never saw
-    /// it — `load_sessions` only snapshots the store at startup. Without this
-    /// per-request hydration those peers answer 401 for every cookie issued
-    /// after they booted (the `/events` SSE stream on realtime being the visible
-    /// symptom).
-    async fn hydrate_session(&self, token: &str) -> Option<String> {
-        let now = unix_now();
-        if self.redis.is_some() {
-            let mut c = self.redis_conn().await?;
-            let js = redis::cmd("GET")
-                .arg(session_key(token))
-                .query_async::<Option<String>>(&mut c)
-                .await
-                .ok()??;
-            let rec = serde_json::from_str::<SessionRec>(&js).ok()?;
-            if rec.expires <= now {
-                return None;
-            }
-            let username = rec.username.clone();
-            self.cache_session(
-                token.to_owned(),
-                rec.username,
-                role_from(&rec.role),
-                rec.label,
-                rec.at,
-                rec.expires.saturating_sub(now),
-            );
-            return Some(username);
-        }
-        // No Redis: the durable copy is the Postgres `auth_sessions` table.
-        let client = self.client().await.ok()?;
-        let now_i = i64::try_from(now).unwrap_or(i64::MAX);
-        let row = client
-            .query_opt(
-                "SELECT username, role, expires, label, at FROM auth_sessions WHERE token = $1 AND expires > $2",
-                &[&token, &now_i],
-            )
-            .await
-            .ok()??;
-        let username: String = row.get(0);
-        let role = role_from(&row.get::<_, String>(1));
-        let expires_unix: i64 = row.get(2);
-        let label: String = row.get(3);
-        let at: String = row.get(4);
-        let remaining = u64::try_from((expires_unix - now_i).max(0)).unwrap_or(0);
-        self.cache_session(
-            token.to_owned(),
-            username.clone(),
-            role,
-            label,
-            at,
-            remaining,
-        );
-        Some(username)
-    }
-
-    /// Restore non-expired sessions into the in-memory cache so a hub restart
-    /// keeps everyone logged in. Reads from Redis when configured, else Postgres.
-    async fn load_sessions(&self) {
-        if self.redis.is_some() {
-            self.load_sessions_redis().await;
-            return;
-        }
-        let Ok(client) = self.client().await else {
-            return;
-        };
-        let now = unix_now();
-        let now_i = i64::try_from(now).unwrap_or(i64::MAX);
-        let _ = client
-            .execute("DELETE FROM auth_sessions WHERE expires <= $1", &[&now_i])
-            .await;
-        let Ok(rows) = client
-            .query(
-                "SELECT token, username, role, expires, label, at FROM auth_sessions WHERE expires > $1",
-                &[&now_i],
-            )
-            .await
-        else {
-            return;
-        };
-        let Ok(mut sessions) = self.sessions.lock() else {
-            return;
-        };
-        for row in rows {
-            let token: String = row.get(0);
-            let username: String = row.get(1);
-            let role = role_from(&row.get::<_, String>(2));
-            let expires_unix: i64 = row.get(3);
-            let label: String = row.get(4);
-            let at: String = row.get(5);
-            // Rebuild the monotonic deadline from the wall-clock expiry.
-            let remaining = u64::try_from((expires_unix - now_i).max(0)).unwrap_or(0);
-            sessions.insert(
-                token,
-                Session {
-                    user: AuthUser {
-                        username,
-                        name: String::new(),
-                        email: String::new(),
-                        role,
-                        projects: Vec::new(),
-                    },
-                    expires: Instant::now() + Duration::from_secs(remaining),
-                    label,
-                    at,
-                },
-            );
-        }
-        tracing::info!("auth: restored {} session(s) from Postgres", sessions.len());
-    }
-
-    /// Restore live sessions from Redis (`cox:auth:session:*`). Redis's native
-    /// TTL means only non-expired keys still exist — no manual pruning.
-    async fn load_sessions_redis(&self) {
-        let Some(mut c) = self.redis_conn().await else {
-            return;
-        };
-        let mut keys: Vec<String> = Vec::new();
-        let mut cursor = 0u64;
-        loop {
-            let Ok((next, batch)) = redis::cmd("SCAN")
-                .arg(cursor)
-                .arg("MATCH")
-                .arg("cox:auth:session:*")
-                .arg("COUNT")
-                .arg(200)
-                .query_async::<(u64, Vec<String>)>(&mut c)
-                .await
-            else {
-                return;
-            };
-            keys.extend(batch);
-            cursor = next;
-            if cursor == 0 {
-                break;
-            }
-        }
-        if keys.is_empty() {
-            tracing::info!("auth: restored 0 session(s) from Redis");
-            return;
-        }
-        let Ok(vals) = redis::cmd("MGET")
-            .arg(&keys)
-            .query_async::<Vec<Option<String>>>(&mut c)
-            .await
-        else {
-            return;
-        };
-        let now = unix_now();
-        let mut restored = 0usize;
-        for (key, val) in keys.iter().zip(vals) {
-            let Some(rec) = val.and_then(|s| serde_json::from_str::<SessionRec>(&s).ok()) else {
-                continue;
-            };
-            let token = key.rsplit(':').next().unwrap_or(key).to_owned();
-            let remaining = rec.expires.saturating_sub(now);
-            self.cache_session(
-                token,
-                rec.username,
-                role_from(&rec.role),
-                rec.label,
-                rec.at,
-                remaining,
-            );
-            restored += 1;
-        }
-        tracing::info!("auth: restored {restored} session(s) from Redis");
-    }
-
-    /// Best-effort write-through of one session to the durable store.
-    async fn persist_session(&self, token: &str, username: &str, role: AuthRole, at: &str) {
-        let expires = unix_now() + session_lifetime().as_secs();
-        if let Some(mut c) = self.redis_conn().await {
-            let rec = SessionRec {
-                username: username.to_owned(),
-                role: role_str(role).to_owned(),
-                label: String::new(),
-                at: at.to_owned(),
-                expires,
-            };
-            let ttl_ms = u64::try_from(session_lifetime().as_millis()).unwrap_or(u64::MAX);
-            let _ = redis::cmd("SET")
-                .arg(session_key(token))
-                .arg(serde_json::to_string(&rec).unwrap_or_default())
-                .arg("PX")
-                .arg(ttl_ms)
-                .query_async::<()>(&mut c)
-                .await;
-            return;
-        }
-        let Ok(client) = self.client().await else {
-            return;
-        };
-        let expires = i64::try_from(expires).unwrap_or(i64::MAX);
-        let _ = client
-            .execute(
-                "INSERT INTO auth_sessions (token, username, role, expires, label, at)
-                 VALUES ($1, $2, $3, $4, '', $5)
-                 ON CONFLICT (token) DO UPDATE SET expires = EXCLUDED.expires",
-                &[&token, &username, &role_str(role), &expires, &at],
-            )
-            .await;
-    }
-
-    /// Best-effort delete of one session from the durable store.
-    async fn forget_session(&self, token: &str) {
-        if let Some(mut c) = self.redis_conn().await {
-            let _ = redis::cmd("DEL")
-                .arg(session_key(token))
-                .query_async::<()>(&mut c)
-                .await;
-            return;
-        }
-        if let Ok(client) = self.client().await {
-            let _ = client
-                .execute("DELETE FROM auth_sessions WHERE token = $1", &[&token])
-                .await;
-        }
-    }
-
     /// UPSERT an admin from the environment (env is authoritative each launch).
     ///
     /// # Errors
@@ -428,7 +126,7 @@ impl SqlAuthService {
             .await?
             .execute(
                 "INSERT INTO auth_users (username, hash, role) VALUES ($1, $2, 'super')
-                 ON CONFLICT (username) DO UPDATE SET hash = EXCLUDED.hash, role = 'super'",
+                 ON CONFLICT (username) DO UPDATE SET hash = EXCLUDED.hash, role = 'super', locked = FALSE",
                 &[&username, &hash],
             )
             .await
@@ -443,29 +141,20 @@ impl SqlAuthService {
             .map_err(|e| format!("connection: {e}"))
     }
 
-    async fn load_user_projects(&self, username: &str) -> Vec<String> {
-        let Ok(client) = self.client().await else {
-            return Vec::new();
-        };
-        let row = client
-            .query_opt(
-                "SELECT projects FROM auth_users WHERE username = $1",
+    /// Whether taking `username` away would leave nobody able to administer the
+    /// hub. A failed query counts as yes.
+    async fn is_last_admin(&self, client: &deadpool_postgres::Client, username: &str) -> bool {
+        client
+            .query_one(
+                "SELECT EXISTS (SELECT 1 FROM auth_users
+                                WHERE username = $1 AND role IN ('admin','super'))
+                    AND NOT EXISTS (SELECT 1 FROM auth_users
+                                    WHERE username <> $1 AND role IN ('admin','super')
+                                      AND NOT locked)",
                 &[&username],
             )
-            .await;
-        match row {
-            Ok(Some(r)) => {
-                let json: serde_json::Value = r.get(0);
-                json.as_array()
-                    .map(|a| {
-                        a.iter()
-                            .filter_map(|v| v.as_str().map(str::to_owned))
-                            .collect()
-                    })
-                    .unwrap_or_default()
-            }
-            _ => Vec::new(),
-        }
+            .await
+            .map_or(true, |row| row.get(0))
     }
 
     /// Mint an API token under `label` with `role`, recording `owner` (empty
@@ -537,7 +226,7 @@ impl AuthPort for SqlAuthService {
         };
         let row = client
             .query_opt(
-                "SELECT hash, role, totp_secret FROM auth_users WHERE username = $1",
+                "SELECT hash, totp_secret FROM auth_users WHERE username = $1",
                 &[&username],
             )
             .await
@@ -548,8 +237,7 @@ impl AuthPort for SqlAuthService {
             return LoginResult::Denied;
         };
         let hash: String = row.get(0);
-        let role = role_from(&row.get::<_, String>(1));
-        let totp_secret: Option<String> = row.get(2);
+        let totp_secret: Option<String> = row.get(1);
 
         let verified = PasswordHash::new(&hash)
             .ok()
@@ -573,190 +261,90 @@ impl AuthPort for SqlAuthService {
             }
         }
         self.clear_failures(username);
-        let token = mint_token();
-        let at = now_rfc3339();
-        // Load this user's project assignments so per-project access control works.
-        let projects = self.load_user_projects(username).await;
-        // Persist first so a crash right after login still leaves a valid,
-        // restorable session — then cache it in memory for fast validation.
-        self.persist_session(&token, username, role, &at).await;
-        let session = Session {
-            user: AuthUser {
-                username: username.to_owned(),
-                name: String::new(),
-                email: String::new(),
-                role,
-                projects,
-            },
-            expires: Instant::now() + session_lifetime(),
-            label: String::new(),
-            at,
-        };
-        match self.sessions.lock() {
-            Ok(mut s) => {
-                s.insert(token.clone(), session);
-                LoginResult::Ok(token)
-            }
-            Err(_) => LoginResult::Denied,
-        }
+        self.open_session(username)
+            .await
+            .map_or(LoginResult::Denied, LoginResult::Ok)
     }
 
     /// Passwordless session mint for SSO/OIDC — the IdP has already vouched for
     /// the identity, so this mirrors `login`'s session persistence (no
     /// credential check) for an existing user. `None` when the user is unknown.
     async fn issue_session(&self, username: &str) -> Option<String> {
-        let client = self.client().await.ok()?;
-        let row = client
-            .query_opt(
-                "SELECT role FROM auth_users WHERE username = $1",
-                &[&username],
-            )
-            .await
-            .ok()
-            .flatten()?;
-        let role = role_from(&row.get::<_, String>(0));
-        let token = mint_token();
-        let at = now_rfc3339();
-        let projects = self.load_user_projects(username).await;
-        self.persist_session(&token, username, role, &at).await;
-        let session = Session {
-            user: AuthUser {
-                username: username.to_owned(),
-                name: String::new(),
-                email: String::new(),
-                role,
-                projects,
-            },
-            expires: Instant::now() + session_lifetime(),
-            label: String::new(),
-            at,
-        };
-        self.sessions.lock().ok()?.insert(token.clone(), session);
-        Some(token)
+        self.open_session(username).await
     }
 
     async fn attach_device(&self, token: &str, device: &str) {
-        if let Ok(mut s) = self.sessions.lock() {
-            if let Some(sess) = s.get_mut(token) {
-                device.clone_into(&mut sess.label);
-            }
-        }
-        if let Some(mut c) = self.redis_conn().await {
-            // Read-modify-write the label, keeping the remaining TTL.
-            if let Ok(Some(js)) = redis::cmd("GET")
-                .arg(session_key(token))
-                .query_async::<Option<String>>(&mut c)
-                .await
-            {
-                if let Ok(mut rec) = serde_json::from_str::<SessionRec>(&js) {
-                    device.clone_into(&mut rec.label);
-                    if let Ok(v) = serde_json::to_string(&rec) {
-                        let _ = redis::cmd("SET")
-                            .arg(session_key(token))
-                            .arg(v)
-                            .arg("KEEPTTL")
-                            .query_async::<()>(&mut c)
-                            .await;
-                    }
-                }
-            }
-            return;
-        }
-        if let Ok(client) = self.client().await {
-            let _ = client
-                .execute(
-                    "UPDATE auth_sessions SET label = $1 WHERE token = $2",
-                    &[&device, &token],
-                )
-                .await;
-        }
+        self.label_session(token, device).await;
     }
 
     async fn sessions_for(&self, username: &str, current_token: &str) -> Vec<SessionInfo> {
-        let Ok(sessions) = self.sessions.lock() else {
-            return Vec::new();
-        };
-        let now = Instant::now();
-        let mut out: Vec<SessionInfo> = sessions
-            .iter()
-            .filter(|(_, s)| s.user.username == username && s.expires > now)
-            .map(|(tok, s)| SessionInfo {
-                label: if s.label.is_empty() {
-                    "Unknown device".to_owned()
-                } else {
-                    s.label.clone()
-                },
-                at: s.at.clone(),
-                current: tok == current_token,
-            })
-            .collect();
-        out.sort_by(|a, b| b.at.cmp(&a.at));
-        out
+        self.devices_of(username, current_token)
     }
 
     async fn user_for(&self, token: &str) -> Option<AuthUser> {
-        // Local cache first; on a miss, hydrate from the shared store so a cookie
-        // minted by a peer instance after we started still validates here.
-        let username = match self.cached_username(token) {
-            Some(u) => u,
-            None => self.hydrate_session(token).await?,
-        };
+        let session = self.session(token).await?;
         // Resolve the account FRESH per request (same fix as the file store):
         // the session snapshot made role promotions and membership grants
-        // invisible until the person logged out and back in.
-        let client = self.client().await.ok()?;
-        let row = client
+        // invisible until the person logged out and back in. The epoch and the
+        // lock are read here too, which is what ends a session everywhere.
+        let row = self
+            .client()
+            .await
+            .ok()?
             .query_opt(
-                "SELECT name, email, role FROM auth_users WHERE username = $1",
-                &[&username],
+                "SELECT name, email, role, projects FROM auth_users
+                 WHERE username = $1 AND epoch = $2 AND NOT locked",
+                &[&session.username, &session.epoch],
             )
             .await
             .ok()
             .flatten()?;
-        let projects = self.load_user_projects(&username).await;
         Some(AuthUser {
-            username,
-            name: row.get::<_, String>(0),
-            email: row.get::<_, String>(1),
+            username: session.username,
+            name: row.get(0),
+            email: row.get(1),
             role: role_from(&row.get::<_, String>(2)),
-            projects,
+            projects: serde_json::from_value(row.get(3)).unwrap_or_default(),
         })
     }
 
     async fn logout(&self, token: &str) {
-        if let Ok(mut s) = self.sessions.lock() {
-            s.remove(token);
-        }
-        self.forget_session(token).await;
+        self.close_session(token).await;
     }
 
     async fn principal_for_bearer(&self, token: &str) -> Option<AuthUser> {
-        let hash = sha256_hex(token);
-        let client = self.client().await.ok()?;
-        let row = client
+        let row = self
+            .client()
+            .await
+            .ok()?
             .query_opt(
-                "SELECT label, role, owner FROM auth_tokens WHERE hash = $1",
-                &[&hash],
+                "SELECT t.label, t.role, t.owner, u.role, u.projects
+                 FROM auth_tokens t
+                 LEFT JOIN auth_users u ON u.username = t.owner AND NOT u.locked
+                 WHERE t.hash = $1",
+                &[&sha256_hex(token)],
             )
             .await
             .ok()
             .flatten()?;
-        let owner: String = row.get(2);
-        // A personal token resolves its owner's project memberships LIVE —
-        // never a mint-time snapshot — so unassigning a project (or deleting
-        // the owner's account) revokes the token's project reach on the very
-        // next call, with no re-mint. A missing owner fails closed to no
-        // projects. Service tokens (owner '') stay hub-wide for their role.
-        let projects = if owner.is_empty() {
-            Vec::new()
+        // A personal token IS its owner: role and memberships are read live, so
+        // a demotion, a lock or a deletion reaches the token on its very next
+        // call. Service tokens (owner '') keep the role they were minted with
+        // and no projects.
+        let (role, projects) = if row.get::<_, &str>(2).is_empty() {
+            (row.get::<_, String>(1), Vec::new())
         } else {
-            self.load_user_projects(&owner).await
+            let projects = row.get::<_, Option<serde_json::Value>>(4)?;
+            (
+                row.get::<_, Option<String>>(3)?,
+                serde_json::from_value(projects).unwrap_or_default(),
+            )
         };
         Some(AuthUser {
             username: format!("svc:{}", row.get::<_, String>(0)),
             name: String::new(),
             email: String::new(),
-            role: role_from(&row.get::<_, String>(1)),
+            role: role_from(&role),
             projects,
         })
     }
@@ -904,12 +492,15 @@ impl AuthPort for SqlAuthService {
         };
         client
             .execute(
-                "INSERT INTO auth_users (username, hash, role) VALUES ($1, $2, $3)
-                 ON CONFLICT (username) DO UPDATE SET hash = EXCLUDED.hash, role = EXCLUDED.role",
+                // An epoch from the clock keeps sessions of a deleted account
+                // from fitting a new one of the same name.
+                "INSERT INTO auth_users (username, hash, role, epoch)
+                 VALUES ($1, $2, $3, (extract(epoch FROM clock_timestamp()) * 1000000)::BIGINT)
+                 ON CONFLICT (username) DO NOTHING",
                 &[&username, &hash, &role_str(role)],
             )
             .await
-            .is_ok()
+            .is_ok_and(|n| n > 0)
     }
 
     async fn update_user(
@@ -953,43 +544,66 @@ impl AuthPort for SqlAuthService {
         let Ok(client) = self.client().await else {
             return false;
         };
-        client
+        let changed = client
             .execute(
-                "UPDATE auth_users SET hash = $2 WHERE username = $1",
+                "UPDATE auth_users SET hash = $2, epoch = epoch + 1 WHERE username = $1",
                 &[&username, &hash],
             )
             .await
-            .is_ok_and(|rows| rows > 0)
+            .is_ok_and(|rows| rows > 0);
+        self.drop_cached_sessions_of(username);
+        changed
+    }
+
+    async fn set_locked(&self, username: &str, locked: bool) -> bool {
+        let Ok(client) = self.client().await else {
+            return false;
+        };
+        if locked && self.is_last_admin(&client, username).await {
+            return false;
+        }
+        let changed = client
+            .execute(
+                "UPDATE auth_users SET locked = $2, epoch = epoch + 1 WHERE username = $1",
+                &[&username, &locked],
+            )
+            .await
+            .is_ok_and(|rows| rows > 0);
+        self.drop_cached_sessions_of(username);
+        changed
+    }
+
+    async fn locked_users(&self) -> Vec<String> {
+        let Ok(client) = self.client().await else {
+            return Vec::new();
+        };
+        client
+            .query("SELECT username FROM auth_users WHERE locked", &[])
+            .await
+            .map(|rows| rows.iter().map(|r| r.get(0)).collect())
+            .unwrap_or_default()
     }
 
     async fn delete_user(&self, username: &str) -> bool {
         let Ok(client) = self.client().await else {
             return false;
         };
-        // Never remove the last admin.
-        let admins_left: i64 = client
-            .query_one(
-                "SELECT count(*) FROM auth_users WHERE role IN ('admin','super') AND username <> $1",
-                &[&username],
-            )
-            .await
-            .map_or(0, |r| r.get(0));
-        let removing_admin = client
-            .query_opt(
-                "SELECT 1 FROM auth_users WHERE username = $1 AND role IN ('admin','super')",
-                &[&username],
-            )
-            .await
-            .ok()
-            .flatten()
-            .is_some();
-        if removing_admin && admins_left == 0 {
+        if self.is_last_admin(&client, username).await {
             return false;
         }
-        client
-            .execute("DELETE FROM auth_users WHERE username = $1", &[&username])
+        // The tokens go in the same statement: left behind, they would belong
+        // to whoever takes the name next.
+        let deleted = client
+            .query_one(
+                "WITH gone AS (DELETE FROM auth_users WHERE username = $1 RETURNING username),
+                      tokens AS (DELETE FROM auth_tokens WHERE owner IN (SELECT username FROM gone))
+                 SELECT EXISTS (SELECT 1 FROM gone)",
+                &[&username],
+            )
             .await
-            .is_ok_and(|n| n > 0)
+            .is_ok_and(|row| row.get(0));
+        self.drop_cached_sessions_of(username);
+        deleted
     }
 
     async fn assign_project(&self, username: &str, pid: &str) -> bool {

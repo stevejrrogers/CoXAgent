@@ -830,8 +830,7 @@ async fn f350_a_personal_token_gains_no_reach_beyond_its_owner() {
         );
     }
 
-    // (c) The owner's account is deleted: the token fails closed to no
-    // project reach instead of retaining ghost memberships.
+    // (c) The owner's account is deleted: the token dies with it.
     let deleted_dir = tempfile::tempdir().expect("auth dir");
     let deleted = Arc::new(
         FileAuthService::open(&deleted_dir.path().join("users.json")).expect("auth service"),
@@ -859,7 +858,7 @@ async fn f350_a_personal_token_gains_no_reach_beyond_its_owner() {
     for (op, refused) in every_op_result(&rest_store(port_c, Some(&deleted_token))).await {
         let err = refused.unwrap_or_else(|| panic!("deleted-owner op {op} must be refused"));
         assert!(
-            err.to_string().contains("not a member of this project"),
+            err.to_string().contains("401 Unauthorized"),
             "deleted-owner op {op} must fail closed — got: {err}"
         );
     }

@@ -412,7 +412,7 @@ pub(super) async fn auth_mw(
     resp
 }
 
-/// List user accounts (admin-only). Returns `[{username, role}]`.
+/// List user accounts (admin-only), each with whether it is locked.
 pub(super) async fn list_users_ep(
     State(app): State<AppState>,
     headers: axum::http::HeaderMap,
@@ -426,7 +426,18 @@ pub(super) async fn list_users_ep(
     if !is_admin {
         return (StatusCode::FORBIDDEN, "admin role required").into_response();
     }
-    Json(auth.list_users().await).into_response()
+    let locked = auth.locked_users().await;
+    let rows: Vec<_> = auth
+        .list_users()
+        .await
+        .into_iter()
+        .map(|u| {
+            let mut row = serde_json::json!(u);
+            row["locked"] = locked.contains(&u.username).into();
+            row
+        })
+        .collect();
+    Json(rows).into_response()
 }
 
 /// Self-service account update: the signed-in user edits their OWN display
@@ -455,28 +466,18 @@ pub(super) async fn self_profile_ep(
         if !auth.set_password(&user, pw).await {
             return (StatusCode::NOT_FOUND, "no such user").into_response();
         }
+        audit_push(&app.audit, &user, "own password changed".to_owned(), 200).await;
+        // The change signed every device out; this one just proved itself.
+        if let Some(token) = auth.issue_session(&user).await {
+            return (
+                [(header::SET_COOKIE, session_cookie(&token, &headers))],
+                Json(serde_json::json!({ "ok": true })),
+            )
+                .into_response();
+        }
     }
     audit_push(&app.audit, &user, "own profile updated".to_owned(), 200).await;
     Json(serde_json::json!({ "ok": true })).into_response()
-}
-
-/// Reset a user's password. Admin-only.
-pub(super) async fn reset_password_ep(
-    State(app): State<AppState>,
-    Path(username): Path<String>,
-    Json(req): Json<ResetPasswordReq>,
-) -> axum::response::Response {
-    let Some(auth) = app.auth.clone() else {
-        return (StatusCode::NOT_IMPLEMENTED, "auth not configured").into_response();
-    };
-    if req.password.len() < 8 {
-        return (StatusCode::BAD_REQUEST, "password too short").into_response();
-    }
-    if auth.set_password(&username, &req.password).await {
-        Json(serde_json::json!({ "ok": true })).into_response()
-    } else {
-        (StatusCode::NOT_FOUND, "no such user").into_response()
-    }
 }
 
 /// Begin 2FA enrollment for the signed-in user: returns the secret + otpauth URI.
@@ -571,6 +572,15 @@ fn persist_local_operator_token(secret: &str) {
     }
 }
 
+/// The `Set-Cookie` value that signs a browser in with `token`.
+pub(super) fn session_cookie(token: &str, headers: &axum::http::HeaderMap) -> String {
+    format!(
+        "{SESSION_COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={}{}",
+        coxagent_application::session_policy::session_lifetime().as_secs(),
+        cookie_secure(headers)
+    )
+}
+
 pub(super) async fn login_ep(
     State(app): State<AppState>,
     headers: axum::http::HeaderMap,
@@ -627,11 +637,7 @@ pub(super) async fn login_ep(
     let user = auth.user_for(&token).await;
     let role = user.as_ref().map_or("viewer", |u| u.role.as_str());
     audit_push(&app.audit, &req.username, "login".to_owned(), 200).await;
-    let cookie = format!(
-        "{SESSION_COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={}{}",
-        coxagent_application::session_policy::session_lifetime().as_secs(),
-        cookie_secure(&headers)
-    );
+    let cookie = session_cookie(&token, &headers);
     (
         [(header::SET_COOKIE, cookie)],
         Json(serde_json::json!({ "ok": true, "username": req.username, "role": role })),
