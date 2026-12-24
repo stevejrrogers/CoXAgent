@@ -1214,7 +1214,9 @@ impl DeployPort for DockerComposeDeploy {
                 let mut last = None;
                 for step in crate::deploy::mobile_tests::mobile_test_steps(work_dir, &host) {
                     let args: Vec<&str> = step.args.iter().map(String::as_str).collect();
-                    let report = self.run_test_command(work_dir, &step.cmd, &args).await?;
+                    let report = self
+                        .run_test_command(&work_dir.join(&step.dir), &step.cmd, &args)
+                        .await?;
                     if !report.success {
                         return Ok(report);
                     }

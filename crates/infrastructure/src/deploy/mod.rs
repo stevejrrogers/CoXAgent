@@ -4,6 +4,7 @@ pub mod docker_compose;
 pub mod mobile_tests;
 pub mod reclaimable;
 pub mod scoped_tests;
+pub mod xcode_project;
 
 pub use docker_compose::{deploy_secrets_root, DockerComposeDeploy};
 pub use reclaimable::{

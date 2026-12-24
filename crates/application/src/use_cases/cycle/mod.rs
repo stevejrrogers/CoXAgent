@@ -1266,7 +1266,13 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
                                 }
                             }
                         }
-                        Ok(_) => {}
+                        // Nothing to deploy: a mobile app is looked at on a
+                        // simulator instead.
+                        Ok(_) => {
+                            if let Some(id) = report.feature_done.clone() {
+                                self.visual_qa_app(&id, &mut report).await;
+                            }
+                        }
                         // A spawn/timeout error never even produced a
                         // DeployReport (COX-B039) — without this arm
                         // `deploy_bad` stays false, `record_deploy` never

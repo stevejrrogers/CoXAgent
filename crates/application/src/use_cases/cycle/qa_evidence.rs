@@ -242,36 +242,16 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
     /// have PD review the ACTUAL pixels against the design system, and file
     /// at most 2 concrete UI bugs. Every step best-effort — no browser, no
     /// port, or an unparseable review just skips the pass.
-    // Same scoped waiver as `test_has_work` below: the pass is one best-effort
-    // pipeline (capture → attach → review → file bugs) whose steps share
-    // locals; splitting it would scatter that state for no second reader.
-    #[allow(clippy::too_many_lines)]
     pub(super) async fn visual_qa(&self, ticket: &TicketId, report: &mut CycleReport) {
         let (Some(shot), Some(port)) = (&self.shot, self.config.deploy.host_port) else {
             return;
         };
-        let is_ui = self
-            .store
-            .load()
-            .await
-            .ok()
-            .and_then(|s| s.ticket(ticket).map(coxagent_domain::Ticket::has_ui))
-            .unwrap_or(false);
-        if !is_ui {
+        if !self.is_ui_ticket(ticket).await {
             return;
         }
-        // The PD agent inspects the shot with its file tools, so it must land
-        // on disk — through the files port.
-        let out = self.work_dir.join(".coxagent").join("ui-shot.png");
-        let (Some(bytes), Some(files)) = (
-            shot.capture(&format!("http://127.0.0.1:{port}/")).await,
-            &self.files,
-        ) else {
+        let Some(bytes) = shot.capture(&format!("http://127.0.0.1:{port}/")).await else {
             return;
         };
-        if !files.write_bytes(&out, &bytes).await {
-            return;
-        }
         // The eye a TEXT model can actually use: the rendered DOM as text.
         // "Open the PNG with your file tools" asked a text engine to read
         // pixels — it hallucinated. What is ON the screen, as text, it can
@@ -287,9 +267,56 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
             }
             None => String::new(),
         };
+        self.review_shot(ticket, &bytes, &dom_extract, report).await;
+    }
+
+    /// [`Self::visual_qa`] for a mobile app, which has no URL: the same review
+    /// of a screenshot taken on a simulator.
+    pub(super) async fn visual_qa_app(&self, ticket: &TicketId, report: &mut CycleReport) {
+        let Some(shot) = &self.shot else {
+            return;
+        };
+        if !self.is_ui_ticket(ticket).await {
+            return;
+        }
+        if let Some(bytes) = shot.capture_app(&self.work_dir).await {
+            let note = "\n\nThis is a mobile app on a simulator, showing its first screen after \
+                        launch. Judge only what that screen shows; the ticket's own screen may \
+                        be deeper in the app.";
+            self.review_shot(ticket, &bytes, note, report).await;
+        }
+    }
+
+    async fn is_ui_ticket(&self, ticket: &TicketId) -> bool {
+        self.store
+            .load()
+            .await
+            .ok()
+            .and_then(|s| s.ticket(ticket).map(coxagent_domain::Ticket::has_ui))
+            .unwrap_or(false)
+    }
+
+    /// Hand a screenshot to PD and to the human Verify gate, and file the
+    /// defects PD reports. `context` is appended to the review prompt.
+    async fn review_shot(
+        &self,
+        ticket: &TicketId,
+        bytes: &[u8],
+        context: &str,
+        report: &mut CycleReport,
+    ) {
+        // The PD agent inspects the shot with its file tools, so it must land
+        // on disk — through the files port.
+        let out = self.work_dir.join(".coxagent").join("ui-shot.png");
+        let Some(files) = &self.files else {
+            return;
+        };
+        if !files.write_bytes(&out, bytes).await {
+            return;
+        }
         // The human Verify gate should see the same picture the PD reviewed.
-        self.attach_shot_to_ticket(ticket, &bytes).await;
-        self.report("PD", "visual QA on the deployed UI");
+        self.attach_shot_to_ticket(ticket, bytes).await;
+        self.report("PD", "visual QA on the running UI");
         let request = crate::ports::outbound::AgentRequest {
             role: coxagent_domain::Role::Pd,
             system_prompt: crate::prompts::system_prompt(crate::prompts::PD),
@@ -300,7 +327,7 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
                  design system and basic UI craft (alignment, contrast, spacing, \
                  broken layout, placeholder junk). Output ONLY a JSON array of at \
                  most 2 CONCRETE, visible defects: \
-                 [{{\"title\": string, \"description\": string}}] — or [] if it looks right.{dom_extract}",
+                 [{{\"title\": string, \"description\": string}}] — or [] if it looks right.{context}",
             ),
             work_dir: self.work_dir.clone(),
             timeout: std::time::Duration::from_secs(600),

@@ -29,6 +29,7 @@ pub mod pr_report;
 pub mod probe;
 pub mod proc;
 pub mod screenshot;
+pub mod simulator_shot;
 pub mod sql_auth;
 pub mod state;
 pub mod storage;

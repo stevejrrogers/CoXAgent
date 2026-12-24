@@ -118,3 +118,36 @@ async fn a_project_with_no_deploy_port_records_no_link_and_no_evidence() {
         "no deploy port means nothing to prove against: no evidence either"
     );
 }
+
+/// Counts simulator captures; `None` ends the pass before any engine call.
+struct AppShot(Mutex<u32>);
+
+#[async_trait::async_trait]
+impl crate::ports::outbound::ScreenshotPort for AppShot {
+    async fn capture(&self, _: &str) -> Option<Vec<u8>> {
+        panic!("a mobile app has no URL");
+    }
+    async fn capture_app(&self, _: &std::path::Path) -> Option<Vec<u8>> {
+        *self.0.lock().expect("lock") += 1;
+        None
+    }
+}
+
+#[tokio::test]
+async fn mobile_visual_qa_runs_the_app_for_ui_tickets_only() {
+    for (has_ui, expected) in [(true, 1), (false, 0)] {
+        let ticket = fixed_bug("COX-B001", has_ui);
+        let id = ticket.id().clone();
+        let state = ProjectState {
+            tickets: vec![ticket],
+            ..ProjectState::default()
+        };
+        let shot = Arc::new(AppShot(Mutex::new(0)));
+        let port: Arc<dyn crate::ports::outbound::ScreenshotPort> = shot.clone();
+        let (_, uc) = evidence_uc(state, None);
+        let uc = uc.with_shot(Some(port));
+        let mut report = crate::use_cases::cycle::CycleReport::default();
+        uc.visual_qa_app(&id, &mut report).await;
+        assert_eq!(*shot.0.lock().expect("lock"), expected);
+    }
+}

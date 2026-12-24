@@ -1,18 +1,25 @@
-//! Test detection for iOS and Android repositories (SPEC Phase E2).
+//! Test detection for iOS, Android and Flutter repositories (SPEC Phase E2).
 //!
 //! Consulted only when no other toolchain claims the repo root, so a React
 //! Native project keeps its `npm test`. Looks at the root plus the `ios/` and
 //! `android/` directories.
 //!
+//! A Flutter repo is tested through its Dart packages only. Its `ios/` and
+//! `android/` projects depend on generated, gitignored files, so building them
+//! directly fails in a fresh worktree.
+//!
 //! A step is emitted only when this host can run it. A suite that is red
 //! because the machine has no simulator or SDK would block every merge for a
 //! reason no code change can fix, so such steps are dropped with a warning.
 
+use super::xcode_project::{entries_with_ext, iphones, XcodeProject};
 use std::path::{Path, PathBuf};
 
-/// One test command, run from the repository root.
+/// One test command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TestStep {
+    /// Where to run it, relative to the repository root.
+    pub dir: String,
     pub cmd: String,
     pub args: Vec<String>,
 }
@@ -20,6 +27,7 @@ pub struct TestStep {
 impl TestStep {
     fn new(cmd: &str, args: &[&str]) -> Self {
         Self {
+            dir: ".".to_owned(),
             cmd: cmd.to_owned(),
             args: args.iter().map(|a| (*a).to_owned()).collect(),
         }
@@ -33,17 +41,31 @@ pub struct MobileHost {
     pub simulator_udid: Option<String>,
     pub android_sdk: Option<PathBuf>,
     pub swift: bool,
+    pub flutter: bool,
+    pub dart: bool,
 }
 
 impl MobileHost {
     pub async fn probe() -> Self {
         let simulators = output_of("xcrun", &["simctl", "list", "devices", "available"]).await;
         Self {
-            simulator_udid: simulators.as_deref().and_then(pick_iphone),
+            simulator_udid: simulators.as_deref().and_then(|l| {
+                // A booted one saves the boot wait.
+                let phones = iphones(l);
+                let pick = phones.iter().find(|p| p.booted).or(phones.last())?;
+                Some(pick.udid.clone())
+            }),
             android_sdk: android_sdk(),
             swift: output_of("swift", &["--version"]).await.is_some(),
+            flutter: on_path("flutter"),
+            dart: on_path("dart"),
         }
     }
+}
+
+fn on_path(bin: &str) -> bool {
+    std::env::var_os("PATH")
+        .is_some_and(|paths| std::env::split_paths(&paths).any(|d| d.join(bin).is_file()))
 }
 
 async fn output_of(cmd: &str, args: &[&str]) -> Option<String> {
@@ -71,64 +93,10 @@ fn android_sdk() -> Option<PathBuf> {
         .find(|p| p.is_dir())
 }
 
-/// The iPhone to test on from `simctl list devices available`: a booted one
-/// when there is one (no boot wait), else the last listed, which is the newest
-/// runtime.
-fn pick_iphone(listing: &str) -> Option<String> {
-    let phones: Vec<&str> = listing
-        .lines()
-        .filter(|l| l.trim_start().starts_with("iPhone"))
-        .collect();
-    let line = phones
-        .iter()
-        .find(|l| l.contains("(Booted)"))
-        .or_else(|| phones.last())?;
-    line.split(['(', ')'])
-        .find(|s| s.len() == 36 && s.chars().all(|c| c.is_ascii_hexdigit() || c == '-'))
-        .map(str::to_owned)
-}
-
-fn entries_with_ext(dir: &Path, ext: &str) -> Vec<PathBuf> {
-    let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e == ext))
-        .collect();
-    found.sort();
-    found
-}
-
-/// First shared scheme that has tests. `xcodebuild test` errors out on a
-/// scheme without them, which would read as a red suite.
-fn testable_scheme(container: &Path) -> Option<String> {
-    entries_with_ext(&container.join("xcshareddata/xcschemes"), "xcscheme")
-        .into_iter()
-        .find(|p| {
-            std::fs::read_to_string(p)
-                .is_ok_and(|x| x.contains("<TestableReference") || x.contains("<TestPlanReference"))
-        })
-        .and_then(|p| Some(p.file_stem()?.to_string_lossy().into_owned()))
-}
-
-fn is_ios_project(project: &Path) -> bool {
-    std::fs::read_to_string(project.join("project.pbxproj"))
-        .is_ok_and(|p| p.contains("iphoneos") || p.contains("IPHONEOS_DEPLOYMENT_TARGET"))
-}
-
 fn xcode_step(root: &Path, dir: &Path, host: &MobileHost) -> Option<TestStep> {
-    let projects = entries_with_ext(dir, "xcodeproj");
-    let workspaces = entries_with_ext(dir, "xcworkspace");
-    let scheme = workspaces
-        .iter()
-        .chain(&projects)
-        .find_map(|c| testable_scheme(c))?;
-    let (flag, container) = workspaces
-        .first()
-        .map(|w| ("-workspace", w))
-        .or_else(|| projects.first().map(|p| ("-project", p)))?;
-    let destination = if projects.iter().any(|p| is_ios_project(p)) {
+    let project = XcodeProject::in_dir(root, dir)?;
+    let scheme = project.testable_scheme()?;
+    let destination = if project.is_ios {
         let Some(udid) = &host.simulator_udid else {
             tracing::warn!("iOS tests skipped: no iPhone simulator on this host");
             return None;
@@ -137,14 +105,13 @@ fn xcode_step(root: &Path, dir: &Path, host: &MobileHost) -> Option<TestStep> {
     } else {
         "platform=macOS".to_owned()
     };
-    let container = container.strip_prefix(root).unwrap_or(container);
     Some(TestStep::new(
         "xcodebuild",
         &[
             "test",
             "-quiet",
-            flag,
-            &container.to_string_lossy(),
+            project.flag,
+            &project.container,
             "-scheme",
             &scheme,
             "-destination",
@@ -209,23 +176,90 @@ fn relative(root: &Path, dir: &Path) -> String {
     }
 }
 
+/// Directories up to two levels deep that hold a `pubspec.yaml`.
+pub(crate) fn dart_packages(root: &Path) -> Vec<PathBuf> {
+    let subdirs = |dir: &Path| -> Vec<PathBuf> {
+        let mut dirs: Vec<PathBuf> = std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                p.is_dir()
+                    && p.file_name()
+                        .is_some_and(|n| !n.to_string_lossy().starts_with('.') && n != "build")
+            })
+            .collect();
+        dirs.sort();
+        dirs
+    };
+    let children = subdirs(root);
+    let grandchildren = children.iter().flat_map(|d| subdirs(d));
+    std::iter::once(root.to_path_buf())
+        .chain(children.iter().cloned())
+        .chain(grandchildren)
+        .filter(|d| d.join("pubspec.yaml").is_file())
+        .collect()
+}
+
+fn has_dart_tests(dir: &Path) -> bool {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|e| {
+            let p = e.path();
+            p.is_dir() && has_dart_tests(&p) || p.to_string_lossy().ends_with("_test.dart")
+        })
+}
+
+fn dart_steps(root: &Path, packages: &[PathBuf], host: &MobileHost) -> Vec<TestStep> {
+    packages
+        .iter()
+        .filter(|d| has_dart_tests(&d.join("test")))
+        .filter_map(|d| {
+            let flutter = std::fs::read_to_string(d.join("pubspec.yaml"))
+                .is_ok_and(|y| y.contains("sdk: flutter"));
+            let (cmd, installed) = if flutter {
+                ("flutter", host.flutter)
+            } else {
+                ("dart", host.dart)
+            };
+            let dir = relative(root, d);
+            if !installed {
+                tracing::warn!("tests in {dir} skipped: no `{cmd}` on this host");
+                return None;
+            }
+            Some(TestStep {
+                dir,
+                ..TestStep::new(cmd, &["test"])
+            })
+        })
+        .collect()
+}
+
 /// Whether the tree has anything for [`mobile_test_steps`] to look at. Lets
 /// callers skip probing the host for repos that are not mobile.
 #[must_use]
 pub fn looks_mobile(root: &Path) -> bool {
-    [root.to_path_buf(), root.join("ios"), root.join("android")]
-        .iter()
-        .any(|d| {
-            d.join("gradlew").is_file()
-                || d.join("Package.swift").is_file()
-                || !entries_with_ext(d, "xcodeproj").is_empty()
-                || !entries_with_ext(d, "xcworkspace").is_empty()
-        })
+    !dart_packages(root).is_empty()
+        || [root.to_path_buf(), root.join("ios"), root.join("android")]
+            .iter()
+            .any(|d| {
+                d.join("gradlew").is_file()
+                    || d.join("Package.swift").is_file()
+                    || !entries_with_ext(d, "xcodeproj").is_empty()
+                    || !entries_with_ext(d, "xcworkspace").is_empty()
+            })
 }
 
 /// Every mobile suite in the repo that `host` can run.
 #[must_use]
 pub fn mobile_test_steps(root: &Path, host: &MobileHost) -> Vec<TestStep> {
+    let packages = dart_packages(root);
+    if !packages.is_empty() {
+        return dart_steps(root, &packages, host);
+    }
     let apple = [root.to_path_buf(), root.join("ios")]
         .into_iter()
         .find_map(|d| xcode_step(root, &d, host).or_else(|| swift_package_step(root, &d, host)));
@@ -245,6 +279,8 @@ mod tests {
             simulator_udid: Some("SIM".to_owned()),
             android_sdk: Some(PathBuf::from("/sdk")),
             swift: true,
+            flutter: true,
+            dart: true,
         }
     }
 
@@ -340,14 +376,38 @@ mod tests {
     }
 
     #[test]
-    fn a_booted_iphone_wins_over_a_newer_one_that_is_off() {
-        let a = "66B69243-08D4-46F9-8A5D-A07647B2D99E";
-        let b = "137BFFEC-833D-4D0C-A3B1-48B7805A455B";
-        let off = format!("-- iOS 26.5 --\n    iPhone 17 ({a}) (Shutdown) \n    iPhone Air ({b}) (Shutdown) \n    iPad Pro 11-inch (M5) (x) (Booted)");
-        assert_eq!(pick_iphone(&off).as_deref(), Some(b));
-        let on = off.replacen("(Shutdown)", "(Booted)", 1);
-        assert_eq!(pick_iphone(&on).as_deref(), Some(a));
-        assert_eq!(pick_iphone("== Devices =="), None);
+    fn a_flutter_workspace_tests_its_packages_and_never_the_native_projects() {
+        let ws = tempfile::tempdir().expect("tmp");
+        let r = ws.path();
+        write(r, "pubspec.yaml", "workspace: [app, packages/domain]");
+        write(r, "app/pubspec.yaml", "flutter:\n    sdk: flutter");
+        write(r, "app/test/ui/home_test.dart", "");
+        write(r, "packages/domain/pubspec.yaml", "name: domain");
+        write(r, "packages/domain/test/a_test.dart", "");
+        write(r, "packages/untested/pubspec.yaml", "name: untested");
+        ios_app(r, "ios/", "<TestableReference/>");
+        write(r, "android/gradlew", "");
+        let got: Vec<(String, String)> = mobile_test_steps(r, &host())
+            .into_iter()
+            .map(|s| (s.dir, s.cmd))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("app".to_owned(), "flutter".to_owned()),
+                ("packages/domain".to_owned(), "dart".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn uninstalled_pods_skip_the_ios_suite() {
+        let ws = tempfile::tempdir().expect("tmp");
+        ios_app(ws.path(), "", "<TestableReference/>");
+        write(ws.path(), "Podfile", "");
+        assert!(mobile_test_steps(ws.path(), &host()).is_empty());
+        std::fs::create_dir(ws.path().join("Pods")).expect("mkdir");
+        assert_eq!(mobile_test_steps(ws.path(), &host()).len(), 1);
     }
 
     /// Prints what would run for a real checkout:

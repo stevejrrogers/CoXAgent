@@ -19,4 +19,10 @@ pub trait ScreenshotPort: Send + Sync {
     async fn capture_dom(&self, _url: &str) -> Option<String> {
         None
     }
+
+    /// Build the mobile app in `work_dir`, run it on a simulator and capture
+    /// its first screen. `None` = not a mobile app, or it could not run here.
+    async fn capture_app(&self, _work_dir: &std::path::Path) -> Option<Vec<u8>> {
+        None
+    }
 }
