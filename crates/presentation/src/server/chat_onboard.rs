@@ -75,10 +75,11 @@ pub(super) fn chat_project_fns(app: &AppState) -> Option<(NewProjectFn, ImportPr
                 if super::project_import::refused_import_path(Some(&path)).is_some() {
                     return Err("that path is refused (system directory or not importable)".into());
                 }
-                let owned = run_blocking(super::project_import::refused_import_owned_by_registered(
-                    &app_imp,
-                    Some(&path),
-                ));
+                let owned =
+                    run_blocking(super::project_import::refused_import_owned_by_registered(
+                        &app_imp,
+                        Some(&path),
+                    ));
                 if owned.is_some() {
                     return Err("a registered project already owns that tree".into());
                 }

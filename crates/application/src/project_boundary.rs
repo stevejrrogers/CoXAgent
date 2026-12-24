@@ -22,10 +22,7 @@ pub fn ticket_alias(ticket_ref: &str) -> Option<&str> {
     // The tail must look like a ticket number (`F206`, `B001`), not a branch
     // word — "feat-cleanup" is not a ticket ref.
     let ok_rest = rest.len() >= 2
-        && rest
-            .chars()
-            .next()
-            .is_some_and(|c| c.is_ascii_alphabetic())
+        && rest.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
         && rest.chars().skip(1).all(|c| c.is_ascii_digit());
     (ok_alias && ok_rest).then_some(alias)
 }

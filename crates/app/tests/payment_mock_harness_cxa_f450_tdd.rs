@@ -110,8 +110,7 @@ fn ac1_the_suite_exercises_decline_then_approve_end_to_end() {
          real suite that sends a request, sees the decline, retries inside \
          the window and asserts the approval"
     );
-    let body =
-        std::fs::read_to_string(&suite).unwrap_or_else(|e| panic!("read suite: {e}"));
+    let body = std::fs::read_to_string(&suite).unwrap_or_else(|e| panic!("read suite: {e}"));
     assert!(
         body.contains("RetryableDecline"),
         "suite never drives the retryable-decline scenario end to end"

@@ -74,10 +74,25 @@ const CHILD_C: &str = "F461-C";
 #[test]
 fn each_story_has_its_own_criteria_and_no_sibling_waits() {
     let parent = TicketId::new(PARENT).expect("parent id");
-    let a = child_story(CHILD_A, &parent, &["ac-a: login form renders"], Complexity::Small);
-    let b = child_story(CHILD_B, &parent, &["ac-b: submit persists draft"], Complexity::Small);
+    let a = child_story(
+        CHILD_A,
+        &parent,
+        &["ac-a: login form renders"],
+        Complexity::Small,
+    );
+    let b = child_story(
+        CHILD_B,
+        &parent,
+        &["ac-b: submit persists draft"],
+        Complexity::Small,
+    );
     // Independent start ⇒ sibling C carries NO dependency on A or B…
-    let c = child_story(CHILD_C, &parent, &["ac-c: list shows saved drafts"], Complexity::Small);
+    let c = child_story(
+        CHILD_C,
+        &parent,
+        &["ac-c: list shows saved drafts"],
+        Complexity::Small,
+    );
 
     for child in [&a, &b, &c] {
         assert_eq!(
@@ -107,9 +122,24 @@ fn each_story_has_its_own_criteria_and_no_sibling_waits() {
 fn checklist_maps_every_requirement_to_exactly_one_child() {
     let parent = TicketId::new(PARENT).expect("parent id");
     let kids = vec![
-        child_story(CHILD_A, &parent, &["req: capture payment intent"], Complexity::Small),
-        child_story(CHILD_B, &parent, &["req: settle captured intents"], Complexity::Small),
-        child_story(CHILD_C, &parent, &["req: refund settled intents"], Complexity::Small),
+        child_story(
+            CHILD_A,
+            &parent,
+            &["req: capture payment intent"],
+            Complexity::Small,
+        ),
+        child_story(
+            CHILD_B,
+            &parent,
+            &["req: settle captured intents"],
+            Complexity::Small,
+        ),
+        child_story(
+            CHILD_C,
+            &parent,
+            &["req: refund settled intents"],
+            Complexity::Small,
+        ),
     ];
     // The pure checklist rule the review passes under:
     // requirement (by discriminative prefix before ':') → count == 1.
@@ -198,7 +228,12 @@ fn external_dependency_is_repointed_off_the_closed_parent() {
 #[test]
 fn first_done_delivers_user_visible_behaviour_on_its_own() {
     let parent = TicketId::new(PARENT).expect("parent id");
-    let mut first = child_story(CHILD_A, &parent, &["ac-a: login form renders"], Complexity::Small);
+    let mut first = child_story(
+        CHILD_A,
+        &parent,
+        &["ac-a: login form renders"],
+        Complexity::Small,
+    );
     assert!(
         first.has_ui(),
         "the first shippable slice must declare a user-visible surface"
@@ -228,11 +263,11 @@ fn first_done_delivers_user_visible_behaviour_on_its_own() {
         )
         .expect("PD designs the visible surface (has_ui=true requires UX for Ready)");
     for to in [
-            Status::Ready,
-            Status::InProgress,
-            Status::Done,
-            Status::Documented,
-        ] {
+        Status::Ready,
+        Status::InProgress,
+        Status::Done,
+        Status::Documented,
+    ] {
         first
             .transition_to(Role::System, to)
             .expect("system walks the shipped slice to its terminal status");

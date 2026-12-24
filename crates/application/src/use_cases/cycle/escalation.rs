@@ -480,7 +480,10 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
             }
         }
         if let Some(files) = &self.files {
-            if let Some(map) = files.read(&self.work_dir.join(".coxagent/REPO_MAP.md")).await {
+            if let Some(map) = files
+                .read(&self.work_dir.join(".coxagent/REPO_MAP.md"))
+                .await
+            {
                 let slice = crate::repo_map::prompt_slice(&map, 2500);
                 if !slice.trim().is_empty() {
                     let _ = write!(out, "Repo map:\n{slice}\n");

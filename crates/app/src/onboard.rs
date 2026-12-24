@@ -502,7 +502,6 @@ fn refuse_existing_tickets(state: &ProjectState) -> Result<(), Box<dyn std::erro
     Ok(())
 }
 
-
 /// A4: the deterministic pre-commit gate every onboarded repo gets. Engines
 /// run `git commit` with their own hands, so in a forge-less project this
 /// hook is the only hard stop between a bad diff and main — the lava test

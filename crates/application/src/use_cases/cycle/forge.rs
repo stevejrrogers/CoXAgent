@@ -689,7 +689,10 @@ mod tests {
             "CONFLICT (content): Merge conflict in src/a.rs",
             "",
         ] {
-            assert!(!checkout_blocked_by_dirty_tree(msg), "should NOT stash: {msg:?}");
+            assert!(
+                !checkout_blocked_by_dirty_tree(msg),
+                "should NOT stash: {msg:?}"
+            );
         }
     }
     use coxagent_domain::{

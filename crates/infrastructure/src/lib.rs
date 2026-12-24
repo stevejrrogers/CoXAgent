@@ -6,6 +6,7 @@
 // In-process adapters: a poisoned lock is unrecoverable for this process, so
 // expect() is the honest failure mode in non-test code too.
 
+pub mod app_shot;
 pub mod archive_memory;
 pub mod archive_mongo;
 pub mod audit_chain;
@@ -16,12 +17,12 @@ pub mod cleanup;
 pub mod db_dump;
 pub mod deploy;
 pub mod deps_discovery;
-pub mod keychain;
 pub mod docs_store;
 pub mod email_stub;
 pub mod engine;
 pub mod forge;
 pub mod git;
+pub mod keychain;
 pub mod kv_doc;
 pub mod kv_merge_lock;
 pub mod notifier;

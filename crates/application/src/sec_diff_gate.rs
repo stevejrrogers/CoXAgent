@@ -25,9 +25,11 @@ fn path_tokens(ticket_text: &str) -> Vec<String> {
         .filter(|w| {
             let w = w.trim_matches(|c: char| c == ':' || c == '.');
             w.contains('/')
-                || [".rs", ".py", ".js", ".ts", ".yml", ".yaml", ".toml", ".json", ".sh"]
-                    .iter()
-                    .any(|ext| w.ends_with(ext))
+                || [
+                    ".rs", ".py", ".js", ".ts", ".yml", ".yaml", ".toml", ".json", ".sh",
+                ]
+                .iter()
+                .any(|ext| w.ends_with(ext))
         })
         .map(|w| w.trim_matches(|c: char| c == ':' || c == ',').to_owned())
         .filter(|w| w.len() > 3)
@@ -100,7 +102,10 @@ mod tests {
     fn a_pathless_finding_only_gets_the_empty_diff_rule() {
         let t = "Harden session cookie flags across the dashboard";
         assert_eq!(
-            sec_diff_refusal(t, "diff --git a/crates/presentation/src/server/auth.rs b/x\n+same_site"),
+            sec_diff_refusal(
+                t,
+                "diff --git a/crates/presentation/src/server/auth.rs b/x\n+same_site"
+            ),
             None
         );
         assert!(sec_diff_refusal(t, "").is_some());

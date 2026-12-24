@@ -269,8 +269,7 @@ fn pr_path_item(config: &Config) -> PreflightItem {
             "pr_path",
             "PR path",
             "warn",
-            "git is on but no repo slug is configured — pushes have no destination"
-                .to_owned(),
+            "git is on but no repo slug is configured — pushes have no destination".to_owned(),
         );
     }
     if !config.git.auto_pr {

@@ -801,7 +801,10 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
                     _ => Vec::new(),
                 }
             };
-            match self.sa_review(&pr.title, &pr.head, &diff, &acceptance).await {
+            match self
+                .sa_review(&pr.title, &pr.head, &diff, &acceptance)
+                .await
+            {
                 Some((true, summary, ac_unmet)) => {
                     let partial = !ac_unmet.is_empty();
                     if partial {
@@ -1109,8 +1112,7 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
     /// Best-effort: a duplicate refusal means an earlier partial of the same
     /// theme already filed it, which is exactly right.
     pub(super) async fn file_partial_followup(&self, pr_title: &str, ac_unmet: &[String]) {
-        let adder =
-            crate::use_cases::AddTicketUseCase::new(std::sync::Arc::clone(&self.store));
+        let adder = crate::use_cases::AddTicketUseCase::new(std::sync::Arc::clone(&self.store));
         let title_tail: String = pr_title.chars().take(80).collect();
         let description = format!(
             "Filed automatically by the delivery-integrity gate (SPEC A3): \

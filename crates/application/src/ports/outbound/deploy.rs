@@ -243,6 +243,19 @@ pub trait DeployPort: Send + Sync {
         })
     }
 
+    /// Run ONE executable acceptance-criterion check (SPEC F3) in the given
+    /// tree — same confinement budget as the test suite. The default answers
+    /// "no runner", which callers treat as not-verifiable, never as green.
+    async fn run_check(&self, work_dir: &Path, shell_cmd: &str) -> Result<DeployReport, PortError> {
+        let _ = (work_dir, shell_cmd);
+        Ok(DeployReport {
+            failure_bundle: None,
+            success: true,
+            deployed: false,
+            summary: "no check runner".to_owned(),
+        })
+    }
+
     async fn run_tests(&self, work_dir: &Path) -> Result<DeployReport, PortError> {
         let _ = work_dir;
         Ok(DeployReport {
