@@ -100,11 +100,11 @@ Gates size/junk/js-scope; dọn version rewind (2.23→2.38, release_cut self-he
 - **A3 · Delivery integrity** (F-04) ✅ 2026-12-24: review prompt nhận AC + chấm từng tiêu chí; verdict thứ ba `partial` — code sạch vẫn merge, record review là "partial" (audit không đọc mảnh vỡ thành done), comment PR liệt kê AC thiếu, và SAU merge tự file ticket nối mang đúng các AC đó làm checklist (priority High, dup-tolerant). Chốt khi làm (đảo Q1): ticket gốc ĐÓNG bình thường, lời hứa sống trong ticket nối — giữ ticket gốc mở sẽ khiến DEV pull lại gây đúp việc với ticket nối. Partial mà thiếu danh sách ⇒ coi toàn bộ checklist chưa đạt.
   **Hoàn thành khi:** replay skeleton F013 trên fixture ⇒ PARTIAL + ticket nối đúng AC thiếu; ticket giao đủ đóng bình thường; 2 tuần sau khi bật không có skeleton mới lọt. — logic ship + 1217 test lib xanh; vế "2 tuần không skeleton" đo sau khi bật agents.
 
-### Phase B — Reliability ⬜
-- **B1 · Failover thật** (F-07): auth-death ⇒ engine router đổi sang fallback chain theo role ngay trong run kế; đo bằng kill OAuth giả lập.
-- **B2 · Alert ra ngoài** (F-07): notify port thêm kênh email/webhook-push; sự kiện `engine_incident`, `loop_paused`, `budget_*` bắn ra ≤ 5 phút.
-- **B3 · Hub bất tử** (NF-04): login item/launchd chính chủ (thay job tay 2026-12-20); watcher nâng cấp sống cùng; truy bug app-shell chết lặng.
-  **Hoàn thành khi (cả B):** tắt mạng OAuth 1 giờ ⇒ role rẻ vẫn chạy local model, điện thoại nhận alert, không cycle nào silent-fail; reboot máy ⇒ hub tự về trong 2 phút.
+### Phase B — Reliability 🔶 (B1/B2/B3 phần máy ✅ 2026-12-24 · còn phần cần người + đo thật)
+- **B1 · Failover thật** (F-07) ✅ phần máy: FailoverEngine vốn đã né tường auth/quota — mọi outage chết vì chain rỗng/chết, không phải vì thiếu cơ chế. Đã chữa config cxc/oneteam (model bizbrain chết → claude/sonnet + fallback `opencode ollama/llama3.2:3b`, cox có từ 20/12) và preflight thêm mục "Engine failover" (chain rỗng = warn). Còn lại: đo thật bằng kill OAuth giả lập (chờ bật agents).
+- **B2 · Alert ra ngoài** (F-07) ✅ phần máy: notifier webhook durable (CXA-F235) có sẵn; preflight thêm mục "Outage alerts" (thiếu webhook_url = warn, URL hiển thị host-only vì path Slack/Discord mang token). Chờ Q3: @steve chọn đích webhook rồi set `workflow.webhook_url`.
+- **B3 · Hub bất tử** (NF-04) ✅: LaunchAgent `com.coxagent.hub` (KeepAlive + RunAtLoad + throttle 15s) thay job tay — sống qua crash lẫn reboot; hub đã boot lại dưới nó, 3 project paused. Còn mở: bug app-shell desktop chết lặng (headless không bị — nghi WKWebView wrapper), truy khi quay lại dùng app.
+  **Hoàn thành khi (cả B):** tắt mạng OAuth 1 giờ ⇒ role rẻ vẫn chạy local model, điện thoại nhận alert, không cycle nào silent-fail; reboot máy ⇒ hub tự về trong 2 phút. — vế reboot đạt theo thiết kế LaunchAgent; hai vế đầu đo khi agents bật + webhook set.
 
 ### Phase C — Un-park + ROI ⬜
 - **C1** (F-08): vòng đời parked — quá hạn ⇒ gom vào một phiên quyết của PO (giữ → rescue có ngân sách / bỏ → rejected có lý do).
