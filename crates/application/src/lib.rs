@@ -3,6 +3,7 @@
 //! ports, presentation drives the inbound ones.
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+pub mod ac_checks;
 pub mod archive_read;
 pub mod artifacts;
 pub mod attribution_invariants;
@@ -43,14 +44,13 @@ pub mod oidc;
 pub mod parsing;
 pub mod policy;
 pub mod ports;
+pub mod project_boundary;
 pub mod prompts;
 pub mod prompts_resolve;
 pub mod regression;
 pub mod release_candidates;
 pub mod repo_map;
 pub mod repro_url;
-pub mod ac_checks;
-pub mod project_boundary;
 pub mod sec_diff_gate;
 pub mod security_sweep;
 pub mod selection;

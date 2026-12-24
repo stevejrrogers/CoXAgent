@@ -112,7 +112,10 @@ fn one_shot_deploy_publishes_via_app_port_not_a_hardcoded_port() {
 fn hardcoded_literal_reintroduces_the_b334_collision() {
     let err = app_port_publish_gate("- \"8101:4000\"").unwrap_err();
     assert!(err.contains("APP_PORT"), "error must name the knob: {err}");
-    assert!(err.contains("CXA-B334"), "error must cite the ticket: {err}");
+    assert!(
+        err.contains("CXA-B334"),
+        "error must cite the ticket: {err}"
+    );
 }
 
 #[test]
@@ -128,7 +131,10 @@ fn renamed_env_var_is_rejected_so_the_documented_knob_stays_the_knob() {
 fn changed_default_port_desyncs_from_docs_and_smoke_harness() {
     // Docs (README/DEPLOYMENT) and the smoke base-port math all assume 8101.
     let err = app_port_publish_gate("- \"${APP_PORT:-9999}:4000\"").unwrap_err();
-    assert!(err.contains("9999"), "error must show the drifted value: {err}");
+    assert!(
+        err.contains("9999"),
+        "error must show the drifted value: {err}"
+    );
 }
 
 #[test]
@@ -139,9 +145,8 @@ fn dropped_hub_mapping_fails_loudly_instead_of_probing_nothing() {
 
 #[test]
 fn duplicate_hub_mappings_fail_even_when_each_is_well_formed() {
-    let err =
-        app_port_publish_gate("- \"${APP_PORT:-8101}:4000\"\n- \"${APP_PORT:-8102}:4000\"")
-            .unwrap_err();
+    let err = app_port_publish_gate("- \"${APP_PORT:-8101}:4000\"\n- \"${APP_PORT:-8102}:4000\"")
+        .unwrap_err();
     assert!(err.contains("more than once"), "{err}");
 }
 

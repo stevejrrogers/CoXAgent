@@ -305,7 +305,6 @@ type BuildProjectFuture<'a> = Pin<
     >,
 >;
 
-
 /// Hub-wide alias→repo map for the project-boundary gate (SPEC Phase A2).
 /// Walks up from the project's state dir to find the hub registry and reads
 /// each sibling project's configured repo; the alias is the registry id
@@ -619,7 +618,7 @@ async fn build_project_inner(
                 )
                 .with_leader_election(false)
                 .with_alias_repos(alias_repos.clone())
-        .with_meter(meter.clone())
+                .with_meter(meter.clone())
                 .with_live_budget(Arc::clone(&live_budget))
                 .with_deploy(Arc::new(DockerComposeDeploy::new()))
                 .with_host_port_probe(host_port_probe)

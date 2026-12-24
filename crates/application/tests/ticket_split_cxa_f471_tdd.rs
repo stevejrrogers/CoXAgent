@@ -98,9 +98,11 @@ fn followup() -> Ticket {
         "CXA-F444.2 Vendor billing/metering reporting (BLOCKED)",
         &[
             "ac-followup-1: completed runs are reported to the vendor metering endpoint with \
-             retry/backoff and the vendor acknowledgement is recorded".to_owned(),
+             retry/backoff and the vendor acknowledgement is recorded"
+                .to_owned(),
             "ac-followup-2: operators can read current quota / credit balance from the vendor \
-             billing API and reconcile it against the locally estimated cost".to_owned(),
+             billing API and reconcile it against the locally estimated cost"
+                .to_owned(),
         ],
         Complexity::Medium,
     )
@@ -132,13 +134,19 @@ fn the_split_produces_exactly_two_tickets_under_the_epic() {
 /// This is the pure function the review checklist runs.
 #[test]
 fn scope_partition_is_a_perfect_cover_of_the_original_requirements() {
-    let universe: Vec<&str> = MVP_SCOPE.iter().copied().chain(FOLLOWUP_SCOPE.iter().copied()).collect();
+    let universe: Vec<&str> = MVP_SCOPE
+        .iter()
+        .copied()
+        .chain(FOLLOWUP_SCOPE.iter().copied())
+        .collect();
 
     // Nothing dropped: every original requirement is claimed somewhere.
     for req in &universe {
-        let claims =
-            i32::from(MVP_SCOPE.contains(req)) + i32::from(FOLLOWUP_SCOPE.contains(req));
-        assert_eq!(claims, 1, "requirement {req:?} must map to exactly one child");
+        let claims = i32::from(MVP_SCOPE.contains(req)) + i32::from(FOLLOWUP_SCOPE.contains(req));
+        assert_eq!(
+            claims, 1,
+            "requirement {req:?} must map to exactly one child"
+        );
     }
     // Nothing duplicated: the children's scopes are disjoint...
     for req in MVP_SCOPE {
@@ -168,7 +176,10 @@ fn followup_lists_its_billing_blocker_explicitly_while_mvp_starts_unblocked() {
 
     let mut blocked = followup();
     blocked
-        .add_dependency(Role::Sa, TicketId::new(BILLING_GATE).expect("billing gate id"))
+        .add_dependency(
+            Role::Sa,
+            TicketId::new(BILLING_GATE).expect("billing gate id"),
+        )
         .expect("SA links the follow-up to the vendor billing gate");
     let deps: Vec<String> = blocked
         .depends_on()
@@ -249,8 +260,7 @@ fn mvp_ships_while_the_blocked_followup_waits_at_its_gate() {
             api_contract: "none - presentation slice only".into(),
             data_changes: "none".into(),
             test_plan: "this file (ticket_split_cxa_f471_tdd)".into(),
-            alternatives: "waiting for the vendor gate rejected - scope surgery unblocks us"
-                .into(),
+            alternatives: "waiting for the vendor gate rejected - scope surgery unblocks us".into(),
         },
     )
     .expect("SA designs the shippable MVP slice");

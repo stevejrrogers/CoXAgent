@@ -30,7 +30,10 @@ fn no_top_level_function_is_declared_twice_across_the_dashboard_scripts() {
         .filter(|p| !p.ends_with(".min.js") && !p.contains("mermaid"))
         .map(str::to_owned)
         .collect();
-    assert!(!files.is_empty(), "no dashboard scripts found — wrong path?");
+    assert!(
+        !files.is_empty(),
+        "no dashboard scripts found — wrong path?"
+    );
 
     // name → every "file:line" that declares it at column 0.
     let mut decls: HashMap<String, Vec<String>> = HashMap::new();
@@ -45,7 +48,10 @@ fn no_top_level_function_is_declared_twice_across_the_dashboard_scripts() {
                 .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '$')
                 .collect();
             if !name.is_empty() {
-                decls.entry(name).or_default().push(format!("{f}:{}", i + 1));
+                decls
+                    .entry(name)
+                    .or_default()
+                    .push(format!("{f}:{}", i + 1));
             }
         }
     }

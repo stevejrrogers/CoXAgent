@@ -63,7 +63,11 @@ fn permanent_failure_repeats_one_stable_code_and_never_approves() {
     for i in 0..5_u8 {
         let r = h.authorize("pos-terminal", &stamp(i));
         assert_eq!(r.status, PaymentStatus::Declined, "attempt {i}");
-        assert_eq!(r.failure_code.as_deref(), Some("issuer_unavailable"), "attempt {i}: every refusal carries the same comparable code");
+        assert_eq!(
+            r.failure_code.as_deref(),
+            Some("issuer_unavailable"),
+            "attempt {i}: every refusal carries the same comparable code"
+        );
     }
     let log = h.attempts().unwrap_or_default();
     assert!(log.iter().all(|a| a.rule == "permanent_failure"));
@@ -72,7 +76,7 @@ fn permanent_failure_repeats_one_stable_code_and_never_approves() {
 /// AC3: when the configured max-retries N is spent, the explicit
 /// RetriesExhausted signal replaces any normal response.
 #[test]
- fn the_exhaustion_signal_fires_once_max_retries_is_spent() {
+fn the_exhaustion_signal_fires_once_max_retries_is_spent() {
     let h = MockPaymentHarness::retryable_decline(5, 2);
     for i in 0..3_u8 {
         assert_ne!(
