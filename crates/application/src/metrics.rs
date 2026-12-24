@@ -603,3 +603,149 @@ mod tests {
         );
     }
 }
+
+/// Flow metrics (SPEC Phase C2, COX-F004): delivery measured in TICKETS, not
+/// cycles. Pure over a state snapshot — same input, same numbers.
+#[derive(Debug, serde::Serialize)]
+pub struct FlowMetrics {
+    /// Tickets that reached a delivered status, all time (has resolved_at).
+    pub delivered_total: u64,
+    /// Delivered in the trailing 7 / 14 days.
+    pub delivered_7d: u64,
+    pub delivered_14d: u64,
+    /// Tickets per day over the 14-day window.
+    pub velocity_per_day: f64,
+    /// Median hours from created_at to resolved_at (tickets carrying both).
+    pub lead_time_median_hours: Option<f64>,
+    /// Median seconds from PR open to first review verdict.
+    pub pr_verdict_median_secs: Option<u64>,
+    /// Engine spend per delivered ticket. `None` when nothing delivered or
+    /// the spend is wholly unmetered (subscription CLIs).
+    pub cost_per_delivered_usd: Option<f64>,
+    /// Runs with no priceable usage — $0 that does NOT mean free.
+    pub unmetered_runs: u64,
+    /// Workable inventory (Ready + designed-Pending) over velocity: how many
+    /// days of runway the prep roles have banked. `None` with zero velocity.
+    pub runway_days: Option<f64>,
+}
+
+fn parse_rfc3339_secs(s: &str) -> Option<i64> {
+    // RFC3339 strings here are hub-written; lexicographic-safe parse via
+    // the `time` dependency is avoided to keep metrics dependency-free —
+    // a coarse epoch from the date+time parts is enough for medians.
+    let (date, rest) = s.split_once('T')?;
+    let mut dp = date.split('-');
+    let (y, m, d) = (
+        dp.next()?.parse::<i64>().ok()?,
+        dp.next()?.parse::<i64>().ok()?,
+        dp.next()?.parse::<i64>().ok()?,
+    );
+    let time_part = rest.split(['Z', '+', '.']).next()?;
+    let mut tp = time_part.split(':');
+    let (hh, mm, ss) = (
+        tp.next()?.parse::<i64>().ok()?,
+        tp.next()?.parse::<i64>().ok()?,
+        tp.next().and_then(|v| v.parse::<i64>().ok()).unwrap_or(0),
+    );
+    // Days since epoch via civil-from-days inverse (Howard Hinnant's algo).
+    let (yy, mmm) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
+    let era = yy.div_euclid(400);
+    let yoe = yy - era * 400;
+    let doy = (153 * mmm + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(days * 86_400 + hh * 3600 + mm * 60 + ss)
+}
+
+fn median_f64(mut v: Vec<f64>) -> Option<f64> {
+    if v.is_empty() {
+        return None;
+    }
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    Some(v[v.len() / 2])
+}
+
+#[must_use]
+#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+// Ticket counts and second-granularity durations sit far inside f64's 52-bit
+// mantissa; the casts cannot lose anything a dashboard would show.
+pub fn flow_metrics(state: &crate::state::ProjectState, now_rfc3339: &str) -> FlowMetrics {
+    let now = parse_rfc3339_secs(now_rfc3339).unwrap_or(0);
+    let mut delivered_total = 0u64;
+    let mut delivered_7d = 0u64;
+    let mut delivered_14d = 0u64;
+    let mut leads: Vec<f64> = Vec::new();
+    let mut workable = 0u64;
+    for t in &state.tickets {
+        use coxagent_domain::Status;
+        match t.status() {
+            Status::Ready => workable += 1,
+            Status::Pending if t.design().technical.is_some() => workable += 1,
+            _ => {}
+        }
+        if t.status() == Status::Rejected {
+            continue; // a rejection is not a delivery
+        }
+        let Some(done) = t.resolved_at().and_then(parse_rfc3339_secs) else {
+            continue;
+        };
+        delivered_total += 1;
+        let age = now - done;
+        if age <= 7 * 86_400 {
+            delivered_7d += 1;
+        }
+        if age <= 14 * 86_400 {
+            delivered_14d += 1;
+        }
+        if let Some(created) = t.created_at().and_then(parse_rfc3339_secs) {
+            if done >= created {
+                #[allow(clippy::cast_precision_loss)]
+                leads.push((done - created) as f64 / 3600.0);
+            }
+        }
+    }
+    let velocity = delivered_14d as f64 / 14.0;
+    let latencies: Vec<f64> = state
+        .reviews
+        .iter()
+        .filter_map(|r| r.latency_secs)
+        .map(|s| s as f64)
+        .collect();
+    let metered = state.spend.total_cost_usd;
+    FlowMetrics {
+        delivered_total,
+        delivered_7d,
+        delivered_14d,
+        velocity_per_day: velocity,
+        lead_time_median_hours: median_f64(leads),
+        pr_verdict_median_secs: median_f64(latencies).map(|v| v as u64),
+        cost_per_delivered_usd: (delivered_total > 0 && metered > 0.0)
+            .then(|| metered / delivered_total as f64),
+        unmetered_runs: state.spend.unmetered_runs,
+        runway_days: (velocity > 0.0).then(|| workable as f64 / velocity),
+    }
+}
+
+#[cfg(test)]
+mod flow_tests {
+    use super::*;
+
+    #[test]
+    fn rfc3339_parse_orders_correctly() {
+        let a = parse_rfc3339_secs("2026-12-24T10:00:00Z").unwrap();
+        let b = parse_rfc3339_secs("2026-12-24T12:30:00Z").unwrap();
+        assert_eq!(b - a, 9000);
+        let c = parse_rfc3339_secs("2026-12-25T10:00:00.123456Z").unwrap();
+        assert_eq!(c - a, 86_400);
+    }
+
+    #[test]
+    fn empty_state_yields_zeroes_not_panics() {
+        let s = crate::state::ProjectState::default();
+        let m = flow_metrics(&s, "2026-12-24T00:00:00Z");
+        assert_eq!(m.delivered_total, 0);
+        assert!(m.lead_time_median_hours.is_none());
+        assert!(m.cost_per_delivered_usd.is_none());
+        assert!(m.runway_days.is_none());
+    }
+}
