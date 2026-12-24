@@ -85,3 +85,4 @@ __pycache__/
 # gate. See PRs #220/#223/#224.
 mergetest/
 /mergetest/
+.cox-watchdog/
