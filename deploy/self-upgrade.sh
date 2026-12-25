@@ -110,9 +110,11 @@ mv -f "$TARGET.new" "$TARGET" || { log "rename failed"; mv -f "$TARGET.prev" "$T
 PID=$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | awk 'NR==2{print $2}')
 [ -n "$PID" ] && kill "$PID" 2>/dev/null
 
-# Health: the new hub must answer within 60s, else roll back and restart again.
+# Health: the new hub must answer within 3 minutes, else roll back and restart
+# again. A start with migrations and a remote database has taken 71 s, so the
+# former 60 s would have rolled back a good build.
 ok=""
-for _ in $(seq 1 60); do
+for _ in $(seq 1 180); do
   sleep 1
   NP=$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | awk 'NR==2{print $2}')
   if [ -n "$NP" ] && [ "$NP" != "${PID:-}" ]; then
