@@ -19,7 +19,7 @@ mod tests {
     const MOD_SRC: &str = include_str!("mod.rs");
 
     /// Internal helper modules consumed via sibling crate paths rather than surfaced through this facade.
-    const INTERNAL_HELPERS: &[&str] = &["ceremony", "approval_memory", "approval_risk"];
+    const INTERNAL_HELPERS: &[&str] = &["ceremony", "approval_memory", "approval_risk", "qa_scope"];
 
     /// Drop keyword `kw` plus exactly one following run of whitespace from the head of `text`.
     /// Returns the remainder, or `None` when `text` does not start with the keyword.

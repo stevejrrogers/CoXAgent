@@ -11,6 +11,7 @@ pub mod archive_memory;
 pub mod archive_mongo;
 pub mod audit_chain;
 pub mod audit_sink;
+pub mod audit_stream;
 pub mod auth;
 pub mod backup_archive;
 pub mod cleanup;
@@ -42,6 +43,7 @@ pub mod workspace_files;
 pub use archive_memory::MemoryArchiveStore;
 pub use archive_mongo::MongoTicketArchive;
 pub use audit_sink::{MemoryAuditSink, SqlAuditSink};
+pub use audit_stream::StreamingAuditSink;
 pub use auth::FileAuthService;
 pub use backup_archive::JsonHubArchive;
 pub use cleanup::OsProcessJanitor;
@@ -50,8 +52,8 @@ pub use deps_discovery::FsLockfileDiscovery;
 pub use docs_store::MongoDocStore;
 pub use email_stub::{CapturedEmail, FailureScript, StubMailer};
 pub use engine::{
-    discover, discover_opencode_models, discover_tooling, AnyEngine, ClaudeEngine, DetectedEngine,
-    DetectedTool, MockEngine, OpencodeEngine, Tooling,
+    discover, discover_opencode_models, discover_tooling, extend_path, AnyEngine, ClaudeEngine,
+    DetectedEngine, DetectedTool, MockEngine, OpencodeEngine, Tooling,
 };
 pub use forge::{github_forge, probe_git_access, GhApiForge, GhForge, GlForge};
 pub use git::SystemGit;

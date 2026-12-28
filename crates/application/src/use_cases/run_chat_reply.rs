@@ -714,7 +714,7 @@ impl<S: StateStorePort + ?Sized, E: AgentEnginePort + ?Sized> RunChatReplyUseCas
         let state = self.store.load().await.ok();
         let shipped = state
             .as_ref()
-            .map_or(String::new(), crate::use_cases::run_test::shipped_block);
+            .map_or(String::new(), crate::use_cases::qa_scope::shipped_block);
         let memory = state.as_ref().map_or(String::new(), |s| {
             crate::prompts::team_memory_block(&s.decisions, &s.lessons)
         });

@@ -49,20 +49,6 @@ pub fn eviction_candidates(state: &ProjectState) -> Vec<String> {
         .collect()
 }
 
-/// Drop one evicted ticket's per-ticket bookkeeping. The maps below are the
-/// measured heavyweights (provenance/journal/failures each ~240 KB across
-/// the board); entries for archived tickets are dead weight in every save.
-pub fn prune_ticket_bookkeeping(state: &mut ProjectState, id: &str) {
-    state.ticket_journal.remove(id);
-    state.ticket_step_provenance.remove(id);
-    state.ticket_failures.remove(id);
-    state.ticket_evidence.remove(id);
-    state.ticket_attachments.remove(id);
-    state.ticket_fail_attempts.remove(id);
-    state.ticket_redesigns.remove(id);
-    state.hold_reasons.remove(id);
-}
-
 impl<S, E> super::RunCycleUseCase<S, E>
 where
     S: crate::ports::outbound::StateStorePort,
@@ -125,7 +111,6 @@ where
         match crate::ports::outbound::mutate_state(self.store.as_ref(), |s| {
             for id in &archived {
                 s.tickets.retain(|t| t.id().as_str() != id);
-                prune_ticket_bookkeeping(s, id);
             }
             // Surviving tickets may still name the archived ones in
             // `depends_on`; the save validator rejects unknown ids, which
@@ -136,6 +121,17 @@ where
                     let _ = t.remove_dependency(coxagent_domain::Role::System, id);
                 }
             }
+            // One canonical pruner, not a hand-kept copy. A private list here
+            // ("journal, failures, evidence, …") silently drifted from the
+            // integrity audit's list: eviction removed a ticket but left its
+            // `swept_tickets` entry, the audit refused the save, and the sweep
+            // wedged — archived copies written, hot state never shrinking
+            // (live, 2026-12-24, CXA-F414). `heal_dangling_references` is
+            // maintained AND tested next to the audit itself, so whatever the
+            // audit learns to flag, this learns to drop.
+            s.heal_dangling_references().map_err(|e| {
+                crate::PortError::Corrupt(format!("post-eviction heal failed: {e}"))
+            })?;
             Ok(())
         })
         .await
@@ -161,7 +157,7 @@ mod eviction_tests {
     use super::*;
     use coxagent_domain::{Complexity, Priority, Role, Ticket, TicketId, TicketType};
 
-    fn ticket(id: &str, status: &str) -> Ticket {
+    pub(super) fn ticket(id: &str, status: &str) -> Ticket {
         let mut t = Ticket::new(
             TicketId::new(id).expect("id"),
             TicketType::Feature,
@@ -212,8 +208,8 @@ mod eviction_tests {
 
         for id in &cands {
             s.tickets.retain(|t| t.id().as_str() != id);
-            prune_ticket_bookkeeping(&mut s, id);
         }
+        s.heal_dangling_references().expect("heal");
         let after = serde_json::to_string(&s).expect("serialize").len();
         // The review mandate for this ticket line: assert the ROW SHRINKS.
         assert!(
@@ -236,8 +232,8 @@ mod eviction_tests {
         assert_eq!(cands, vec!["F020".to_string()]);
         for id in &cands {
             s.tickets.retain(|t| t.id().as_str() != id);
-            prune_ticket_bookkeeping(&mut s, id);
         }
+        s.heal_dangling_references().expect("heal");
         for t in &mut s.tickets {
             for id in &cands {
                 let _ = t.remove_dependency(Role::System, id);
@@ -262,5 +258,35 @@ mod eviction_tests {
             eviction_candidates(&s).is_empty(),
             "live child pins the parent"
         );
+    }
+}
+
+#[cfg(test)]
+mod swept_eviction_regression {
+    use super::*;
+
+    use super::eviction_tests::ticket;
+
+    /// Live wedge, 2026-12-24: a REJECTED ticket (CXA-F414) was in
+    /// `swept_tickets`; eviction removed the ticket but the hand-kept pruner
+    /// did not know that map existed, the structural audit refused the save,
+    /// and the sweep could never commit — archive written, hot state frozen.
+    /// The eviction path now heals through the same code the audit is
+    /// maintained with, so a map added to one cannot be forgotten by the other.
+    #[test]
+    fn evicting_a_swept_ticket_leaves_a_state_the_audit_accepts() {
+        let mut s = ProjectState::default();
+        s.tickets.push(ticket("F414", "rejected"));
+        s.tickets.push(ticket("F001", "ready"));
+        s.swept_tickets.insert("F414".to_owned());
+
+        s.tickets.retain(|t| t.id().as_str() != "F414");
+        s.heal_dangling_references().expect("heal");
+
+        assert!(
+            s.audit_structural_integrity().is_empty(),
+            "post-eviction state must pass the audit that guards every save"
+        );
+        assert!(!s.swept_tickets.contains("F414"));
     }
 }

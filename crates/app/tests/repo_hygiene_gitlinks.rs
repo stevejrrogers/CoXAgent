@@ -53,6 +53,14 @@ fn no_runtime_junk_is_tracked() {
         ".claude/worktrees/",
         "/target/",
         ".cox-watchdog/",
+        // A deployed hub's own state. The repository is public, and session
+        // cookies and a chat dump were once tracked here.
+        "deploy/data/",
+        "deploy/volume/",
+        "deploy/store-snapshot.json",
+        "deploy/cox-server.bak.",
+        "cookie.txt",
+        "-cookie",
     ];
     let listing = full_index();
     let offenders: Vec<&str> = listing

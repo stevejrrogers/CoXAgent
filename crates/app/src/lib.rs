@@ -52,6 +52,7 @@ use shims::*;
 /// CLI entry shared by every service binary (coxagent, cox-gateway, …).
 pub async fn cli_main() -> ExitCode {
     init_tracing();
+    coxagent_infrastructure::extend_path();
     // Boxed: the CLI dispatch future carries every command's locals, so keeping
     // it off the caller's stack matters more than one allocation per process.
     match Box::pin(run()).await {
@@ -260,7 +261,9 @@ async fn run() -> Result<String, Box<dyn std::error::Error>> {
             load_coordination(&hub_dir);
             match action {
                 coxagent_presentation::AuditAction::Verify => {
-                    let audit = build_audit().await;
+                    let audit =
+                        coxagent_infrastructure::StreamingAuditSink::from_env(build_audit().await)
+                            .await?;
                     let v = audit.verify().await?;
                     // Print the verdict, flush, then exit — nonzero on tampering
                     // so cron/CI can alarm (mirrors `doctor`'s exit-code gate).
@@ -1116,7 +1119,7 @@ async fn serve_with_runner(
     // build_mcp_access) mints against this exact store, not a re-derived one.
     let auth = build_auth(state_dir.parent().unwrap_or(state_dir)).await?;
     let project = build_project("default", state_dir, work_dir, auth.as_ref()).await?;
-    let audit = build_audit().await;
+    let audit = coxagent_infrastructure::StreamingAuditSink::from_env(build_audit().await).await?;
     let extras = coxagent_presentation::HubExtras {
         auth,
         engines: detected_engines(),
@@ -1336,7 +1339,7 @@ pub async fn run_hub(registry: &Path, mut port: u16) -> Result<(), Box<dyn std::
         (engine, base.clone())
     });
 
-    let audit = build_audit().await;
+    let audit = coxagent_infrastructure::StreamingAuditSink::from_env(build_audit().await).await?;
     let extras = coxagent_presentation::HubExtras {
         factory: Some(factory),
         remover: Some(remover),
@@ -2184,32 +2187,23 @@ fn spawn_log_uploader(state_dir: &Path, work_dir: &Path) {
 
 /// The company-wide conventions from the workspace doc (`app_kv` key `workspace`
 /// on Postgres, else `<hub>/workspace.json`). Best-effort; `None` when unset.
-fn workspace_conventions(hub_dir: &Path) -> Option<String> {
+///
+/// Awaited on the caller's runtime on purpose: Postgres pools are shared per
+/// DSN, so blocking a worker thread on a second runtime can wait for a
+/// connection whose driver task is queued on that same blocked thread.
+async fn workspace_conventions(hub_dir: &Path) -> Option<String> {
     use coxagent_application::ports::outbound::KvDocPort;
     let raw = match std::env::var("COXAGENT_DB_DSN")
         .ok()
         .filter(|s| !s.is_empty())
     {
-        Some(dsn) => {
-            // A short blocking read on its own runtime — build_project runs at
-            // startup, so this one-off is fine and keeps the signature sync.
-            std::thread::spawn(move || {
-                tokio::runtime::Runtime::new().ok().and_then(|rt| {
-                    rt.block_on(async {
-                        coxagent_infrastructure::PgKvDoc::connect(&dsn)
-                            .await
-                            .ok()?
-                            .load("workspace")
-                            .await
-                            .ok()
-                            .flatten()
-                    })
-                })
-            })
-            .join()
+        Some(dsn) => coxagent_infrastructure::PgKvDoc::connect(&dsn)
+            .await
+            .ok()?
+            .load("workspace")
+            .await
             .ok()
-            .flatten()?
-        }
+            .flatten()?,
         None => std::fs::read_to_string(hub_dir.join("workspace.json")).ok()?,
     };
     serde_json::from_str::<serde_json::Value>(&raw)
@@ -2375,7 +2369,9 @@ pub(crate) fn spawn_worktree_janitor(work_dir: std::path::PathBuf) {
 /// files — but never while a build holds a fresh `.cargo-lock`.
 fn sweep_target_dir(target: &std::path::Path, now: std::time::SystemTime, force: bool) -> u64 {
     const TARGET_CAP_BYTES: u64 = 20 * 1024 * 1024 * 1024;
-    if !target.is_dir() {
+    // Never the build this very process runs from: a test server serving its
+    // own repository deleted its binary halfway through the suite.
+    if !target.is_dir() || std::env::current_exe().is_ok_and(|exe| exe.starts_with(target)) {
         return 0;
     }
     let building_recently = ["debug", "release"].iter().any(|prof| {

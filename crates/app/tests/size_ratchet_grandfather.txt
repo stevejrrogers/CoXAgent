@@ -95,7 +95,6 @@ crates/presentation/src/server/inbox.rs
 crates/presentation/src/server/manage.rs
 crates/presentation/src/server/mod.rs
 crates/presentation/src/server/openapi.rs
-crates/presentation/src/server/people.rs
 crates/presentation/src/server/services.rs
 crates/presentation/src/server/share_page.rs
 crates/presentation/src/server/status.rs

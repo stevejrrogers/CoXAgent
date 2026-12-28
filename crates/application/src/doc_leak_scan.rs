@@ -180,8 +180,8 @@ fn provider_prefix_finding(line: &str) -> Option<ProviderFinding> {
             "Slack bot token (xox?-…) in doc/config",
             "xox",
             |rest: &str| {
-                matches!(&rest[..1], "b" | "p" | "a" | "r" | "s")
-                    && rest.starts_with('-')
+                rest.starts_with(['b', 'p', 'a', 'r', 's'])
+                    && rest[1..].starts_with('-')
                     && rest.len() >= 12
             },
         ),
@@ -428,6 +428,17 @@ PG_PASSWORD=<stored per-project, see the deploy-secrets store>
             "export DB_DSN=\"postgres://${PG_USER:?set}:${PG_PASSWORD:?never inline}@db:5432/x\"\n"
         )
         .is_empty());
+    }
+
+    #[test]
+    fn slack_tokens_are_flagged_and_a_bare_prefix_is_not() {
+        // Assembled here so no scanner mistakes this file for a leak.
+        let leak = format!("bot: xox{}-{}\n", 'b', "1234567890-abcdef");
+        let hits = scan_doc("notes/slack.md", &leak);
+        assert_eq!(hits.len(), 1);
+        assert!(hits[0].rule.contains("Slack"), "{}", hits[0].rule);
+
+        assert!(scan_doc("notes/slack.md", "the xox prefix, and xox\n").is_empty());
     }
 
     #[test]

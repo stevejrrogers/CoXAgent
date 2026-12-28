@@ -190,17 +190,15 @@ pub(super) async fn oidc_callback(
         )
         .await;
     let Some(token) = auth.issue_session(&username).await else {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "oidc: could not issue session",
-        )
-            .into_response();
+        audit_push(&app.audit, &username, "failed login (sso)".to_owned(), 403).await;
+        return (StatusCode::FORBIDDEN, "oidc: this account cannot sign in").into_response();
     };
     audit_push(&app.audit, &username, "login (sso)".to_owned(), 200).await;
     // SameSite=Lax so the cookie survives the cross-site redirect back from the
     // IdP (Strict would drop it on the top-level GET navigation).
     let cookie = format!(
-        "{SESSION_COOKIE}={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=43200{}",
+        "{SESSION_COOKIE}={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={}{}",
+        coxagent_application::session_policy::session_lifetime().as_secs(),
         cookie_secure(&headers)
     );
     ([(header::SET_COOKIE, cookie)], Redirect::to("/")).into_response()

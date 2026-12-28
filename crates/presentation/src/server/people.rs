@@ -143,54 +143,6 @@ pub(super) fn role_from_strict(s: Option<&str>) -> Result<coxagent_application::
     Ok(role)
 }
 
-/// Create or update a user account (admin-only via the write gate).
-pub(super) async fn create_user_ep(
-    State(app): State<AppState>,
-    headers: axum::http::HeaderMap,
-    Json(req): Json<CreateUserReq>,
-) -> axum::response::Response {
-    let Some(auth) = app.auth.clone() else {
-        return (StatusCode::NOT_IMPLEMENTED, "auth not configured").into_response();
-    };
-    // Only admins and leads can create user accounts.
-    let is_admin = resolve_principal(&auth, &headers)
-        .await
-        .is_some_and(|u| u.role.can_manage());
-    if !is_admin {
-        return (StatusCode::FORBIDDEN, "admin role required").into_response();
-    }
-    if req.username.trim().is_empty() || req.password.is_empty() {
-        return (StatusCode::BAD_REQUEST, "username and password required").into_response();
-    }
-    let username = req.username.trim();
-    let role = match role_from_strict(req.role.as_deref()) {
-        Ok(r) => r,
-        Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),
-    };
-    if !auth.create_user(username, &req.password, role).await {
-        return internal_error("could not create user");
-    }
-    // Best-effort profile + project assignment on the freshly created account.
-    if !req.name.trim().is_empty() || !req.email.trim().is_empty() {
-        auth.update_user(username, req.name.trim(), req.email.trim(), None)
-            .await;
-    }
-    for pid in &req.projects {
-        auth.assign_project(username, pid).await;
-    }
-    Json(serde_json::json!({ "ok": true })).into_response()
-}
-
-#[derive(serde::Deserialize)]
-pub(super) struct UpdateUserReq {
-    #[serde(default)]
-    pub(super) name: String,
-    #[serde(default)]
-    pub(super) email: String,
-    #[serde(default)]
-    pub(super) role: Option<String>,
-}
-
 #[derive(serde::Deserialize)]
 pub(super) struct SelfProfileReq {
     #[serde(default)]
@@ -199,30 +151,6 @@ pub(super) struct SelfProfileReq {
     pub(super) email: String,
     #[serde(default)]
     pub(super) password: Option<String>,
-}
-
-#[derive(serde::Deserialize)]
-pub(super) struct ResetPasswordReq {
-    pub(super) password: String,
-}
-
-/// Delete a user account (admin-only). Refuses to remove the last admin.
-pub(super) async fn delete_user_ep(
-    State(app): State<AppState>,
-    Path(username): Path<String>,
-) -> axum::response::Response {
-    let Some(auth) = app.auth.clone() else {
-        return (StatusCode::NOT_IMPLEMENTED, "auth not configured").into_response();
-    };
-    if auth.delete_user(&username).await {
-        Json(serde_json::json!({ "ok": true })).into_response()
-    } else {
-        (
-            StatusCode::CONFLICT,
-            "cannot delete (unknown user or last admin)",
-        )
-            .into_response()
-    }
 }
 
 #[derive(serde::Deserialize)]

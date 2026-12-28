@@ -1679,6 +1679,19 @@ mod tests {
     /// AC (COX-F005): a health endpoint that's unreachable (nothing
     /// listening — connection refused) must be treated as a failed check,
     /// bounded by a timeout, never left hanging indefinitely.
+    /// The runner goes through `nice`, whose exit code for a missing command
+    /// used to be reported as a failing suite.
+    #[tokio::test]
+    async fn a_missing_test_runner_is_an_error_not_a_red_suite() {
+        let deploy = DockerComposeDeploy::new();
+        let dir = std::env::temp_dir();
+        let missing = deploy.run_test_command(&dir, "no-such-runner", &[]).await;
+        assert!(missing.is_err_and(|e| e.to_string().contains("no-such-runner")));
+
+        let red = deploy.run_test_command(&dir, "sh", &["-c", "exit 1"]).await;
+        assert!(red.is_ok_and(|r| !r.success));
+    }
+
     #[tokio::test]
     async fn unreachable_health_endpoint_is_a_bounded_failure_not_a_hang() {
         // No listener is ever bound to this port by this test.
@@ -2809,6 +2822,11 @@ impl DockerComposeDeploy {
         cmd: &str,
         args: &[&str],
     ) -> Result<DeployReport, PortError> {
+        // Checked up front because the suite runs under `nice`, which turns a
+        // missing runner into an exit code that reads as red tests.
+        if !cmd.contains('/') && crate::engine::registry::resolve_binary(cmd).is_none() {
+            return Err(PortError::Backend(format!("`{cmd}` is not installed")));
+        }
         // Host-wide gate + nice: at most COXAGENT_MAX_PARALLEL_HEAVY test
         // suites run at once across ALL projects, and each runs at background
         // priority — N projects can no longer freeze the machine together.

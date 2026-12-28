@@ -362,6 +362,7 @@ pub(super) fn bearer_token(headers: &axum::http::HeaderMap) -> Option<String> {
 /// never stored in plaintext. Admin-only (enforced by the middleware).
 pub(super) async fn create_token_ep(
     State(app): State<AppState>,
+    headers: axum::http::HeaderMap,
     Json(req): Json<CreateTokenReq>,
 ) -> axum::response::Response {
     let Some(auth) = app.auth.clone() else {
@@ -372,6 +373,9 @@ pub(super) async fn create_token_ep(
         return (StatusCode::BAD_REQUEST, "label is required").into_response();
     }
     let role = coxagent_application::AuthRole::from_str_lenient(req.role.as_deref().unwrap_or(""));
+    if let Err(refusal) = may_grant(&app, &headers, role).await {
+        return refusal;
+    }
     match auth.create_token(label, role).await {
         Some(secret) => Json(serde_json::json!({
             "ok": true, "label": label, "token": secret,
@@ -450,6 +454,10 @@ pub(super) async fn create_my_token_ep(
     let Some(user) = resolve_principal(&auth, &headers).await else {
         return (StatusCode::UNAUTHORIZED, "sign in first").into_response();
     };
+    // A token belongs to a person, so it cannot beget another one.
+    if user.username.starts_with("svc:") {
+        return (StatusCode::FORBIDDEN, "sign in to create a token").into_response();
+    }
     let short = req
         .label
         .trim()

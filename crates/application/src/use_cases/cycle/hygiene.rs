@@ -352,7 +352,9 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
             .take(10)
             .collect();
         let lessons: Vec<String> = state.lessons.iter().rev().take(10).cloned().collect();
-        if recurring.is_empty() && lessons.is_empty() {
+        // Lessons alone are no evidence: a new project starts with the hub's
+        // seeded ones, and was sent to build gates for failures it never had.
+        if recurring.is_empty() {
             let _ = crate::ports::outbound::mutate_state(self.store.as_ref(), move |s| {
                 s.daily_jobs
                     .insert("lesson_to_gate".to_owned(), today.clone());
@@ -372,11 +374,7 @@ impl<S: StateStorePort, E: AgentEnginePort> RunCycleUseCase<S, E> {
              Recurring failures:\n{}\n\nRecent lessons:\n{}\n\nRespond with ONLY a JSON \
              array (possibly empty): [{{\"title\": \"gate: …\", \"description\": \"what \
              the gate checks + where it lives + acceptance criteria\"}}]",
-            if recurring.is_empty() {
-                "(none)".to_owned()
-            } else {
-                recurring.join("\n")
-            },
+            recurring.join("\n"),
             if lessons.is_empty() {
                 "(none)".to_owned()
             } else {

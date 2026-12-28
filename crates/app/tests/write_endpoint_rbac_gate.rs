@@ -146,6 +146,7 @@ const MUTATING_ROUTES: &[&str] = &[
     "/api/auth/tokens/:label",
     "/api/auth/users",
     "/api/auth/users/:username",
+    "/api/auth/users/:username/lock",
     "/api/auth/users/:username/password",
     "/api/chat/channel/:cid/topic",
     "/api/chat/channels",

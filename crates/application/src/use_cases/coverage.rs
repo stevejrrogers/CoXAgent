@@ -69,9 +69,9 @@ pub fn similarity(a: &str, b: &str) -> f64 {
 
 /// Meaningful word tokens, lowercased, stopwords and punctuation dropped.
 fn tokens(text: &str) -> Vec<String> {
-    text.split(|c: char| !c.is_ascii_alphanumeric())
+    text.split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
-        .map(str::to_ascii_lowercase)
+        .map(str::to_lowercase)
         .filter(|w| !STOPWORDS.contains(&w.as_str()))
         .collect()
 }
@@ -280,6 +280,13 @@ mod tests {
         // Half the text rewritten = distance 0.5 > 0.3.
         assert!(similarity("aaaabbbbbb", "bbbbaaaaaa") < FUZZY_SIMILARITY);
         assert!((similarity("", "") - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn keyword_overlap_reads_whole_words_in_any_language() {
+        // Split on ASCII, both sides became the fragments "ch", "b" and "t".
+        assert!(keyword_overlap("chỉ bé tập", "chợ bà tối") < 1e-9);
+        assert!((keyword_overlap("Bé tập đi", "bé tập đi") - 1.0).abs() < 1e-9);
     }
 
     #[test]

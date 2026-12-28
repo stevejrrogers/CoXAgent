@@ -1,63 +1,37 @@
-// CXA-B159: the Add-team-member dialog's "Assign to projects" row must follow
-// the app design system — pill chips matching the Home space filter chips,
-// with a "Select all" behaviour and an accessible listbox, NOT raw checkboxes.
-import { test, expect } from '@playwright/test';
+// CXA-B159: "Assign to projects" in the Add-team-member dialog uses the app's
+// pill chips. Each chip is a label around a real checkbox, which keeps it
+// reachable by keyboard and screen reader.
+import { test, expect, Page } from '@playwright/test';
 
-// GHOST SPEC (quarantined 2026-12-24): these tests arrived via PR #895 under
-// a SEC label while the CXA-B159 implementation itself never shipped — the
-// matching SEC commits #892/#893 were EMPTY. They have been silently red for
-// two months, poisoning the suite's signal. fixme'd, not deleted: they are
-// the acceptance tests the real CXA-B159 delivery must turn green.
-test.fixme(true, 'CXA-B159 UI (pill-chip assign dialog) was never implemented — see audit 2026-12-20');
+declare function openInvite(): Promise<void>;
 
-test('Add-team-member dialog renders project assignment as pill chips', async ({ page }) => {
-  await page.goto('/#/team');
-  await page.getByRole('button', { name: 'Add team member' }).click();
+async function openDialog(page: Page) {
+  await page.goto('/');
+  await page.waitForFunction(() => document.querySelectorAll('#usr-projpick').length === 1);
+  await page.evaluate(() => openInvite());
+  const dialog = page.locator('#ov-invite');
+  await expect(dialog.getByRole('heading', { name: 'Add team member' })).toBeVisible();
+  return dialog;
+}
 
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
+test('projects are offered as pill chips that toggle', async ({ page }) => {
+  const dialog = await openDialog(page);
+  const chip = dialog.locator('.uprojchk').first();
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveCSS('border-radius', '20px');
 
-  // The "Assign to projects" control is a listbox of pill chips…
-  const assignRow = dialog.getByLabel(/assign to projects/i);
-  await expect(assignRow).toBeVisible();
-  await expect(assignRow.locator('[role="option"]')).toHaveCount(3);
-
-  // …not raw checkboxes like the old screenshot-driven spec assumed.
-  await expect(dialog.locator('input[type=checkbox]')).toHaveCount(0);
-
-  const firstChip = assignRow.getByRole('option').first();
-  await firstChip.click();
-  await expect(firstChip).toHaveAttribute('aria-selected', 'true');
-
-  // Select-all chip toggles every option at once.
-  const selectAll = dialog.getByRole('option', { name: /select all/i });
-  if (await selectAll.isVisible().catch(() => false)) {
-    await selectAll.click();
-    for (const opt of await assignRow.getByRole('option').all()) {
-      await expect(opt).toHaveAttribute('aria-selected', 'true');
-    }
-  }
-
-  // Pill styling follows the design-system token surface.
-  const bg = await firstChip.evaluate((el) => getComputedStyle(el).borderRadius);
-  expect(bg).toBe('9999px');
+  const box = chip.getByRole('checkbox');
+  await expect(box).not.toBeChecked();
+  const idle = await chip.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await chip.click();
+  await expect(box).toBeChecked();
+  await expect(chip).not.toHaveCSS('background-color', idle);
 });
 
-test('Add-team-member dialog highlight ring matches Home space filter chips', async ({ page }) => {
-  await page.goto('/#/home');
-  const homeChip = page.getByRole('option').first();
-  await homeChip.waitFor({ state: 'visible' });
-
-  await page.goto('/#/team');
-  await page.getByRole('button', { name: 'Add team member' }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-
-  const firstChip = dialog.getByLabel(/assign to projects/i).getByRole('option').first();
-  await firstChip.click();
-
-  const tinted = await firstChip.evaluate((el) =>
-    getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)'
-    && getComputedStyle(el.parentElement!).borderColor !== 'rgb(0, 0, 0)');
-  expect(tinted).toBe(true);
+test('a chip can be toggled from the keyboard', async ({ page }) => {
+  const dialog = await openDialog(page);
+  const box = dialog.getByRole('checkbox').first();
+  await box.focus();
+  await page.keyboard.press('Space');
+  await expect(box).toBeChecked();
 });

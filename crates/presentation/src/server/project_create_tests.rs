@@ -631,3 +631,28 @@ async fn a_successful_factory_still_returns_200_with_the_id() {
     assert_eq!(body["ok"], serde_json::json!(true));
     assert_eq!(body["id"], PID);
 }
+
+/// A slow import outlives its request: dropping the handler halfway used to
+/// leave the project in the registry file but unknown to the running hub.
+#[tokio::test]
+async fn a_client_that_gives_up_does_not_cut_the_creation_short() {
+    let (started, on_start) = tokio::sync::oneshot::channel::<()>();
+    let (finished, on_finish) = tokio::sync::oneshot::channel::<()>();
+    let signals = Arc::new(std::sync::Mutex::new(Some((started, finished))));
+    let app = hub_with_factory(Arc::new(move |_req| {
+        let signals = signals.lock().expect("lock").take();
+        Box::pin(async move {
+            let (started, finished) = signals.expect("created once");
+            started.send(()).expect("test is waiting");
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            finished.send(()).expect("test is waiting");
+            Err(FactoryError::internal("done"))
+        })
+    }))
+    .await;
+
+    let request = tokio::spawn(post_create(app));
+    on_start.await.expect("factory started");
+    request.abort();
+    on_finish.await.expect("factory ran to its end");
+}

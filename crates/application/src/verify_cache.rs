@@ -61,6 +61,26 @@ pub fn mark_green(work_dir: &Path, fp: Option<&str>) {
     }
 }
 
+/// Tree states self-heal gave up on, per work dir.
+static UNHEALABLE: LazyLock<Mutex<HashMap<PathBuf, String>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Whether self-heal already gave up on exactly this tree. Unknown is "no".
+#[must_use]
+pub fn is_unhealable(work_dir: &Path, fp: Option<&str>) -> bool {
+    let Some(fp) = fp else { return false };
+    UNHEALABLE
+        .lock()
+        .is_ok_and(|m| m.get(work_dir).map(String::as_str) == Some(fp))
+}
+
+/// Remember that self-heal gave up on this tree; any edit makes it a new one.
+pub fn mark_unhealable(work_dir: &Path, fp: Option<&str>) {
+    if let (Some(fp), Ok(mut m)) = (fp, UNHEALABLE.lock()) {
+        m.insert(work_dir.to_path_buf(), fp.to_owned());
+    }
+}
+
 /// Tree states a boot check is running for RIGHT NOW, per work dir.
 static IN_FLIGHT: LazyLock<Mutex<HashMap<PathBuf, String>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -141,6 +161,17 @@ mod tests {
         release_verify(dir, None);
         assert!(claim_verify(dir, None));
         release_verify(dir, None);
+    }
+
+    #[test]
+    fn a_tree_given_up_on_is_new_again_after_any_edit() {
+        let dir = Path::new("/w7");
+        let fp = fingerprint("head", &[]);
+        assert!(!is_unhealable(dir, Some(&fp)));
+        mark_unhealable(dir, Some(&fp));
+        assert!(is_unhealable(dir, Some(&fp)));
+        assert!(!is_unhealable(dir, Some(&fingerprint("head2", &[]))));
+        assert!(!is_unhealable(dir, None));
     }
 
     #[test]

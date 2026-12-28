@@ -1920,4 +1920,7 @@ mod version_reconcile_tests {
 pub(crate) mod cycle_tests;
 
 #[cfg(test)]
+mod lesson_gate_tests;
+
+#[cfg(test)]
 mod qa_evidence_tests;

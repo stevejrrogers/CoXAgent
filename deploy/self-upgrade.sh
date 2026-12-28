@@ -71,6 +71,31 @@ fi
 NEW_BIN="$BUILD_WT/target/release/coxagent"
 "$NEW_BIN" --version >>"$LOG" 2>&1 || { log "new binary does not run"; exit 1; }
 
+# Signed in with the hub's own admin-password file: the login body goes through
+# stdin and the session through a private jar, so neither is ever on argv.
+JAR=$(mktemp)
+trap 'rm -rf "$LOCK" "$JAR"' EXIT
+sign_in() {
+  [ -f "$HOME/CoXAgent/admin-password" ] || return 1
+  printf '{"username":"root","password":"%s"}' "$(cat "$HOME/CoXAgent/admin-password")" \
+    | curl -sf -m 20 -c "$JAR" -X POST "http://localhost:$PORT/api/auth/login" \
+        -H 'content-type: application/json' -d @- >/dev/null 2>&1
+}
+api() { curl -sf -m 20 -b "$JAR" "$@" 2>/dev/null; }
+
+# Which projects are running right now. A restarted hub comes up PAUSED, so
+# these are resumed afterwards — and only these: a project someone paused stays
+# paused, because resuming it spends their money.
+RUNNING=""
+if sign_in; then
+  for pid in $(api "http://localhost:$PORT/api/projects" \
+                 | tr ',' '\n' | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'); do
+    api "http://localhost:$PORT/api/projects/$pid/runner" | grep -q '"mode":"running"' \
+      && RUNNING="$RUNNING $pid"
+  done
+fi
+log "running before the upgrade:${RUNNING:- none}"
+
 # Swap ATOMICALLY via rename, never by overwriting in place: on macOS,
 # writing over an executing binary makes the kernel kill the old process with
 # "Taskgated Invalid Signature" (three crash reports, 2026-08-19/20). A rename
@@ -85,9 +110,11 @@ mv -f "$TARGET.new" "$TARGET" || { log "rename failed"; mv -f "$TARGET.prev" "$T
 PID=$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | awk 'NR==2{print $2}')
 [ -n "$PID" ] && kill "$PID" 2>/dev/null
 
-# Health: the new hub must answer within 60s, else roll back and restart again.
+# Health: the new hub must answer within 3 minutes, else roll back and restart
+# again. A start with migrations and a remote database has taken 71 s, so the
+# former 60 s would have rolled back a good build.
 ok=""
-for _ in $(seq 1 60); do
+for _ in $(seq 1 180); do
   sleep 1
   NP=$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | awk 'NR==2{print $2}')
   if [ -n "$NP" ] && [ "$NP" != "${PID:-}" ]; then
@@ -98,24 +125,11 @@ done
 if [ -n "$ok" ]; then
   echo "$NEW_SHA" > "$SHA_FILE"
   log "UPGRADED to $NEW_SHA (hub answering on :$PORT)"
-  # A restarted hub comes up PAUSED — an upgrade must not put the team to
-  # sleep until a person notices. Resume every project. Credentials come from
-  # the hub's own admin-password file via stdin, never argv.
-  PW_FILE="$HOME/CoXAgent/admin-password"
-  if [ -f "$PW_FILE" ]; then
-    PW=$(cat "$PW_FILE")
-    JAR=$(mktemp)
-    printf '{"username":"root","password":"%s"}' "$PW" \
-      | curl -sf -m 5 -c "$JAR" -X POST "http://localhost:$PORT/api/auth/login" \
-          -H 'content-type: application/json' -d @- >/dev/null 2>&1
-    for pid in $(curl -sf -m 5 -b "$JAR" "http://localhost:$PORT/api/projects" 2>/dev/null \
-                   | tr ',' '\n' | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'); do
-      curl -sf -m 5 -b "$JAR" -X POST \
-        "http://localhost:$PORT/api/projects/$pid/control/resume" >/dev/null 2>&1 \
-        && log "resumed project $pid after upgrade"
-    done
-    rm -f "$JAR"
-  fi
+  [ -n "$RUNNING" ] && sign_in
+  for pid in $RUNNING; do
+    api -X POST "http://localhost:$PORT/api/projects/$pid/control/resume" >/dev/null \
+      && log "resumed project $pid after upgrade"
+  done
 else
   log "HEALTH CHECK FAILED — rolling back to previous binary"
   cp -X "$TARGET.prev" "$TARGET" 2>>"$LOG"

@@ -86,3 +86,12 @@ __pycache__/
 mergetest/
 /mergetest/
 .cox-watchdog/
+
+# Runtime state of a deployed hub: sessions, chat, backups, old binaries.
+deploy/*cookie*
+deploy/.*cookie*
+deploy/*.log
+deploy/cox-server.bak.*
+deploy/store-snapshot.json
+deploy/data/
+deploy/volume/
