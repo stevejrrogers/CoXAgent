@@ -31,6 +31,7 @@ use std::time::Duration;
 
 mod backup;
 mod builders;
+mod charge_demo;
 mod config_load;
 mod host_port;
 mod recovery;
@@ -116,6 +117,17 @@ async fn run() -> Result<String, Box<dyn std::error::Error>> {
             print!("{report}");
             let _ = std::io::Write::flush(&mut std::io::stdout());
             std::process::exit(if ready { 0 } else { 2 });
+        }
+        Command::ChargeDemo {
+            scenario,
+            consumer,
+            amount_minor,
+            currency,
+        } => {
+            charge_demo::cmd_charge_demo(&scenario, &consumer, amount_minor, &currency)
+                .await
+                .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+            Ok(String::new())
         }
         Command::Probe { hub, project } => run_probe(&hub, &project).await,
         Command::Onboard {
