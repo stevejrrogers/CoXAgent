@@ -16,8 +16,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::ports::outbound::{AuditPort, AuditRecord, AuthorizationRequest, PaymentGatewayPort};
 use crate::payment_retry::{decide, RetryDecision, RetryPolicy};
+use crate::ports::outbound::{AuditPort, AuditRecord, AuthorizationRequest, PaymentGatewayPort};
 
 /// Terminal outcome of the orchestrated charge (downstream contract).
 #[derive(Debug, Clone, PartialEq, Eq)]

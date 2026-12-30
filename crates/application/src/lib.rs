@@ -5,7 +5,6 @@
 
 pub mod ac_checks;
 pub mod archive_read;
-pub mod payment_retry;
 pub mod artifacts;
 pub mod attribution_invariants;
 pub mod auth;
@@ -43,6 +42,9 @@ pub mod milestone_projection;
 pub mod mock_payment_harness;
 pub mod oidc;
 pub mod parsing;
+pub mod payment_retry;
+#[cfg(test)]
+mod payment_retry_tests;
 pub mod policy;
 pub mod ports;
 pub mod project_boundary;
@@ -65,8 +67,6 @@ pub mod system_chat;
 pub mod tokens;
 pub mod ts;
 pub mod use_cases;
-#[cfg(test)]
-mod payment_retry_tests;
 pub mod verify_cache;
 pub mod wiki_views;
 pub mod working_hours;

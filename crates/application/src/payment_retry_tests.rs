@@ -6,7 +6,11 @@ use super::payment_retry::{backoff_after, decide, RetryDecision, RetryPolicy};
 use crate::ports::outbound::{GatewayError, GatewayErrorKind};
 
 fn transient(code: &str) -> GatewayError {
-    GatewayError::new(GatewayErrorKind::Transient, code, Some("sandbox hiccup".into()))
+    GatewayError::new(
+        GatewayErrorKind::Transient,
+        code,
+        Some("sandbox hiccup".into()),
+    )
 }
 
 fn permanent(code: &str) -> GatewayError {
@@ -50,7 +54,10 @@ fn backoff_saturates_without_overflow() {
 #[test]
 fn permanent_failure_exhausts_immediately() {
     let p = RetryPolicy::default();
-    assert_eq!(decide(&p, 0, &permanent("card_declined")), RetryDecision::Exhausted);
+    assert_eq!(
+        decide(&p, 0, &permanent("card_declined")),
+        RetryDecision::Exhausted
+    );
     // Even at attempt 0 a 402-style hard refusal does not schedule a retry.
     let e = GatewayError::new(GatewayErrorKind::Permanent, "insufficient_funds", None);
     assert_eq!(decide(&p, 0, &e), RetryDecision::Exhausted);
@@ -60,11 +67,17 @@ fn permanent_failure_exhausts_immediately() {
 /// 1..=max still allow one more try, beyond that it is done.
 #[test]
 fn exhausted_after_exactly_max_transient_retries() {
-    let p = RetryPolicy { max_transient_retries: 3, ..RetryPolicy::default() };
+    let p = RetryPolicy {
+        max_transient_retries: 3,
+        ..RetryPolicy::default()
+    };
     // transient_failures counts the failure just seen: value n means n-th.
     for n in 1..=3_usize {
         assert!(
-            matches!(decide(&p, n - 1, &transient("5xx")), RetryDecision::RetryAfter(_)),
+            matches!(
+                decide(&p, n - 1, &transient("5xx")),
+                RetryDecision::RetryAfter(_)
+            ),
             "retry allowed while fewer than {n} retries spent"
         );
     }
@@ -78,8 +91,15 @@ fn exhausted_after_exactly_max_transient_retries() {
 /// A stricter policy (max 1 retry) escalates after ONE retry — mirrors the
 /// escalation shape locked by cycle_tests' rollback-failure regression.
 #[test]
- fn single_retry_policy_stops_after_one_retry_and_escalates() {
-    let p = RetryPolicy { max_transient_retries: 1, base_backoff_ms: 100, max_backoff_ms: 800 };
-    assert!(matches!(decide(&p, 0, &transient("503")), RetryDecision::RetryAfter(_)));
+fn single_retry_policy_stops_after_one_retry_and_escalates() {
+    let p = RetryPolicy {
+        max_transient_retries: 1,
+        base_backoff_ms: 100,
+        max_backoff_ms: 800,
+    };
+    assert!(matches!(
+        decide(&p, 0, &transient("503")),
+        RetryDecision::RetryAfter(_)
+    ));
     assert_eq!(decide(&p, 1, &transient("503")), RetryDecision::Exhausted);
 }

@@ -51,8 +51,7 @@ pub use overview_inventory::{LivePanelInventory, OverviewInventoryPort};
 pub mod fold_drift_source;
 pub use fold_drift_source::FoldDriftSourcePort;
 pub use payment_gateway::{
-    AuthorizationApproved, AuthorizationRequest, GatewayError, GatewayErrorKind,
-    PaymentGatewayPort,
+    AuthorizationApproved, AuthorizationRequest, GatewayError, GatewayErrorKind, PaymentGatewayPort,
 };
 pub use pr_report::{NullPrReporter, PrOpen, PrReporterPort, StorePrReporter};
 pub use probe::{ApiProbePort, ApiProof};

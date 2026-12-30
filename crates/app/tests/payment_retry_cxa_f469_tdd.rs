@@ -10,11 +10,10 @@ use std::sync::{Arc, Mutex};
 use coxagent_application::mock_payment_harness::{
     MockPaymentHarness, PaymentStatus, ScenarioConfig, ScenarioKind, RETRYABLE_CODE,
 };
-use coxagent_application::ports::outbound::{
-    AuthorizationApproved, AuthorizationRequest, GatewayError, GatewayErrorKind,
-    PaymentGatewayPort,
-};
 use coxagent_application::payment_retry::RetryPolicy;
+use coxagent_application::ports::outbound::{
+    AuthorizationApproved, AuthorizationRequest, GatewayError, GatewayErrorKind, PaymentGatewayPort,
+};
 use coxagent_application::use_cases::{run_payment_charge, ChargeOutcome};
 
 /// Thin `PaymentGatewayPort` adapter over the F450 mock harness semantics.
@@ -28,7 +27,10 @@ impl PaymentGatewayPort for StubGateway {
         &self,
         _req: AuthorizationRequest,
     ) -> Result<AuthorizationApproved, GatewayError> {
-        let h = self.harness.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let h = self
+            .harness
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let resp = h.authorize("cxa-f469-test", "2026-01-01T00:00:00Z");
         match resp.status {
             PaymentStatus::Approved => Ok(AuthorizationApproved {
@@ -49,7 +51,11 @@ impl PaymentGatewayPort for StubGateway {
                 } else {
                     GatewayErrorKind::Permanent
                 };
-                Err(GatewayError::new(kind, resp.failure_code.unwrap_or_default(), None))
+                Err(GatewayError::new(
+                    kind,
+                    resp.failure_code.unwrap_or_default(),
+                    None,
+                ))
             }
         }
     }
@@ -60,7 +66,12 @@ fn stub(kind: ScenarioKind) -> (StubGateway, Arc<Mutex<MockPaymentHarness>>) {
         kind,
         max_retries: 3,
     })));
-    (StubGateway { harness: harness.clone() }, harness)
+    (
+        StubGateway {
+            harness: harness.clone(),
+        },
+        harness,
+    )
 }
 
 const KEY: &str = "idem-cxa-f469";
@@ -98,7 +109,11 @@ async fn retryable_approves_on_second_attempt_with_backoff_logged() {
         matches!(outcome, ChargeOutcome::Authorized { attempts: 2, .. }),
         "expected approval on attempt 2, got {outcome:?}"
     );
-    assert_eq!(*sleeps.lock().unwrap(), vec![250], "one base backoff after attempt 1");
+    assert_eq!(
+        *sleeps.lock().unwrap(),
+        vec![250],
+        "one base backoff after attempt 1"
+    );
     // Same idempotency key reused across BOTH attempts (double-charge guard).
     let log = harness.lock().unwrap().attempts().expect("log");
     assert_eq!(log.len(), 2, "both attempts recorded by the harness log");
@@ -106,8 +121,9 @@ async fn retryable_approves_on_second_attempt_with_backoff_logged() {
 
 #[tokio::test]
 async fn permanent_failure_surfaces_immediately_without_sleeping() {
-    let (gw, harness) =
-        stub(ScenarioKind::PermanentFailure { failure_code: "card_declined" });
+    let (gw, harness) = stub(ScenarioKind::PermanentFailure {
+        failure_code: "card_declined",
+    });
     let sleeps: SleepSink = Arc::new(Mutex::new(Vec::new()));
 
     let outcome = run_payment_charge(
@@ -123,7 +139,11 @@ async fn permanent_failure_surfaces_immediately_without_sleeping() {
     .await;
 
     match outcome {
-        ChargeOutcome::Failed { code, attempts, last_error_kind } => {
+        ChargeOutcome::Failed {
+            code,
+            attempts,
+            last_error_kind,
+        } => {
             assert_eq!(code, "card_declined");
             assert_eq!(attempts, 1, "a hard decline must NOT retry (AC5)");
             assert_eq!(last_error_kind, GatewayErrorKind::Permanent);
@@ -132,7 +152,10 @@ async fn permanent_failure_surfaces_immediately_without_sleeping() {
             panic!("expected Failed, got {other:?}")
         }
     }
-    assert!(sleeps.lock().unwrap().is_empty(), "no backoff for permanent failures");
+    assert!(
+        sleeps.lock().unwrap().is_empty(),
+        "no backoff for permanent failures"
+    );
     let log = harness.lock().unwrap().attempts().expect("log");
     assert_eq!(log.len(), 1, "exactly one gateway call, no retries");
 }
@@ -164,12 +187,18 @@ async fn exhaustion_after_full_budget_stops_bounded_same_key_every_attempt() {
     }
 
     let keys = Arc::new(Mutex::new(Vec::<String>::new()));
-    let probe = Probe { seen_keys: keys.clone() };
+    let probe = Probe {
+        seen_keys: keys.clone(),
+    };
 
     let outcome = run_payment_charge(
         Arc::new(probe),
         None,
-        &RetryPolicy { max_transient_retries: 2, base_backoff_ms: 10, max_backoff_ms: 20 },
+        &RetryPolicy {
+            max_transient_retries: 2,
+            base_backoff_ms: 10,
+            max_backoff_ms: 20,
+        },
         |_| Box::pin(async {}) as SleepFuture,
         "consumer-3",
         500,
@@ -179,7 +208,11 @@ async fn exhaustion_after_full_budget_stops_bounded_same_key_every_attempt() {
     .await;
 
     match outcome {
-        ChargeOutcome::Failed { attempts, last_error_kind, .. } => {
+        ChargeOutcome::Failed {
+            attempts,
+            last_error_kind,
+            ..
+        } => {
             assert_eq!(attempts, 3, "1 initial + 2 retries, then stop");
             assert_eq!(last_error_kind, GatewayErrorKind::Transient);
         }
