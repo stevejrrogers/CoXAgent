@@ -158,6 +158,25 @@ pub enum Command {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
+    /// Deterministic offline charge demo (CXA-F469.r1): runs the real retry
+    /// orchestration against the in-process mock gateway and prints the
+    /// terminal outcome with attempts, backoff and the human WHY line.
+    /// Zero network, zero secrets; never binds a port.
+    ChargeDemo {
+        /// Outcome shape to demo: `retryable` (transient decline then
+        /// approval) or `permanent` (hard issuer refusal, no retry).
+        #[arg(long, value_parser = ["retryable", "permanent"])]
+        scenario: String,
+        /// Consumer attribution recorded on the audit row for a failure.
+        #[arg(long, default_value = "cus_demo_42")]
+        consumer: String,
+        /// Amount in minor units (cents).
+        #[arg(long, default_value_t = 1999)]
+        amount_minor: i64,
+        /// ISO-4217 currency code.
+        #[arg(long, default_value = "USD")]
+        currency: String,
+    },
     /// Security-audit trail tools.
     Audit {
         #[command(subcommand)]

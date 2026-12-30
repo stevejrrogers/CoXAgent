@@ -42,6 +42,9 @@ pub mod milestone_projection;
 pub mod mock_payment_harness;
 pub mod oidc;
 pub mod parsing;
+pub mod payment_retry;
+#[cfg(test)]
+mod payment_retry_tests;
 pub mod policy;
 pub mod ports;
 pub mod project_boundary;
