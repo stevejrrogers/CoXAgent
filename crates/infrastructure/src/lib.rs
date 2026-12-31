@@ -60,6 +60,9 @@ pub use notifier::{spawn_outbox_flusher, WebhookNotifier};
 pub use outbox::{spool_in_dir, FileOutboxStore};
 pub use payments::{ChargeScenario, MockGatewayAdapter};
 pub use pr_report::HttpPrReporter;
+pub mod retry_sleeper;
+pub use retry_sleeper::TokioSleeper;
+
 pub use sql_auth::SqlAuthService;
 pub use state::{AnyStateStore, JsonStateStore, RestConfig, RestStateStore, SqlStateStore};
 pub use storage::{LocalStorage, S3Storage};

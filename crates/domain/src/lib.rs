@@ -25,6 +25,11 @@ pub mod terminal_state;
 pub mod test_case;
 pub mod ticket;
 pub mod transitions;
+/// Upload write-path aggregate + idempotent part apply (CXA-F492).
+pub mod upload;
+/// Pure retry policy for transient upload failures (CXA-F493).
+pub mod upload_retry;
+
 pub mod version;
 pub mod wip_checkpoint;
 

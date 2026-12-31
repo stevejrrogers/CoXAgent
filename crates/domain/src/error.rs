@@ -39,4 +39,25 @@ pub enum DomainError {
 
     #[error("ticket already claimed by `{by}`")]
     AlreadyClaimed { by: String },
+
+    #[error("invalid {field} `{value}`")]
+    Invalid { field: &'static str, value: String },
+
+    #[error("upload not found")]
+    UploadNotFound,
+
+    #[error("upload already committed")]
+    UploadAlreadyCommitted,
+
+    #[error("upload offset mismatch: expected {expected}, got {got}")]
+    UploadOffsetMismatch { expected: u64, got: u64 },
+
+    #[error("upload part key conflict: same key, different bytes")]
+    UploadKeyConflict,
+
+    #[error("upload is not resumable in its current state")]
+    UploadNotResumable,
+
+    #[error("upload session expired")]
+    UploadExpired,
 }
