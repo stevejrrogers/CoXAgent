@@ -61,7 +61,7 @@ jobs:
           fi
           echo "Deploy package set:$DEPLOY_PACKAGES"
           echo "DEPLOY_PACKAGES=$DEPLOY_PACKAGES" >> "$GITHUB_ENV"
-      - name: Compile the deploy package set, cold (docker-builder parity: --release --locked)
+      - name: 'Compile the deploy package set, cold (docker-builder parity: --release --locked)'
         run: cargo build --release --locked $DEPLOY_PACKAGES
       - name: Test the deploy package set, cold (--locked)
         run: cargo test --locked $DEPLOY_PACKAGES

@@ -187,13 +187,41 @@ fn wired_workflow() -> String {
         .unwrap_or_else(|e| panic!("real workflow exists at {WORKFLOW}: {e}"))
 }
 
+/// The wiring checks below are all string/slice based, so a workflow that is
+/// not even valid YAML sails through them — while GitHub refuses the whole
+/// file at parse time ("Invalid workflow file", zero jobs, no check-run).
+/// That is exactly how GATE-590C70 shipped red: an unquoted step name
+/// containing `: ` is a YAML mapping error. Parse the real workflow so the
+/// guard can never go green over a file GitHub will not run.
+fn why_not_valid_yaml(src: &str) -> Result<(), String> {
+    serde_yaml::from_str::<serde_yaml::Value>(src)
+        .map(|_| ())
+        .map_err(|e| format!("workflow does not parse as YAML: {e}"))
+}
+
 #[test]
 fn the_real_workflow_satisfies_every_cold_clone_rule() {
     let src = wired_workflow();
+    why_not_valid_yaml(&src).unwrap_or_else(|why| panic!("cold-clone gate unwired: {why}"));
     why_not_wired(&src).unwrap_or_else(|why| panic!("cold-clone gate unwired: {why}"));
 
     let dockerfile = read_repo_file(DOCKERFILE);
     why_parity_lost(&src, &dockerfile).unwrap_or_else(|why| panic!("deploy parity lost: {why}"));
+}
+
+#[test]
+fn a_workflow_github_cannot_parse_is_caught() {
+    // Regression: the real GATE-590C70 bug. Everything else in this file
+    // passed on the broken file; only YAML parsing saw it.
+    let broken = wired_workflow().replace(
+        "name: 'Compile the deploy package set, cold (docker-builder parity: --release --locked)'",
+        "name: Compile the deploy package set, cold (docker-builder parity: --release --locked)",
+    );
+    let why = match why_not_valid_yaml(&broken) {
+        Ok(()) => panic!("expected an unquoted `: ` step name to break YAML parsing"),
+        Err(why) => why,
+    };
+    assert!(why.contains("does not parse as YAML"), "unhelpful: {why}");
 }
 
 #[test]
