@@ -519,7 +519,7 @@ dependencies = [
 
 [[package]]
 name = "coxagent-app"
-version = "2.38.0"
+version = "2.39.0"
 dependencies = [
  "async-trait",
  "coxagent-application",
@@ -540,7 +540,7 @@ dependencies = [
 
 [[package]]
 name = "coxagent-application"
-version = "2.38.0"
+version = "2.39.0"
 dependencies = [
  "async-trait",
  "coxagent-domain",
@@ -571,7 +571,7 @@ dependencies = [
 
 [[package]]
 name = "coxagent-contracts"
-version = "2.38.0"
+version = "2.39.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -579,7 +579,7 @@ dependencies = [
 
 [[package]]
 name = "coxagent-domain"
-version = "2.38.0"
+version = "2.39.0"
 dependencies = [
  "coxagent-contracts",
  "semver",
@@ -592,7 +592,7 @@ dependencies = [
 
 [[package]]
 name = "coxagent-infrastructure"
-version = "2.38.0"
+version = "2.39.0"
 dependencies = [
  "argon2",
  "async-trait",
@@ -626,7 +626,7 @@ dependencies = [
 
 [[package]]
 name = "coxagent-presentation"
-version = "2.38.0"
+version = "2.39.0"
 dependencies = [
  "async-trait",
  "axum",
