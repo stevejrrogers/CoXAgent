@@ -62,6 +62,8 @@ pub use backup::{
     BackupWorkspaceUseCase,
 };
 pub use claims::{may_touch_claim, ClaimError, ClaimsUseCase, HandbackOutcome, TakeoverOutcome};
+pub mod upload;
+
 pub use conformance_check::RunConformanceUseCase;
 pub use coverage::{match_score, matches_criterion, record_verdicts};
 pub use cycle::{CycleReport, RunCycleUseCase};
@@ -125,6 +127,19 @@ pub use run_standup::RunStandupUseCase;
 pub use run_test::RunTestUseCase;
 pub use runner::{cycle_may_run, run_forever, RunnerHandle, RunnerSnapshot};
 pub use scan_deps::{FindingReport, ScanDependenciesUseCase, ScanDepsInput, ScanDepsOutcome};
+pub use upload::{
+    upload_error_code, AbortUploadUseCase, PutUploadCommand, PutUploadOutcome, PutUploadReceipt,
+    PutUploadUseCase, ResumeUploadUseCase, UploadProgress, UPLOAD_SESSION_TTL_SECS,
+};
+pub mod upload_retry;
+pub mod upload_retry_operation;
+pub use upload_retry::{
+    RetryAttribution, RetryUploadUseCase, UploadRetryFailure, UploadRetryInput,
+    UploadRetryOutcome,
+};
+pub use upload_retry_operation::{
+    attempt_once, classify_upload_error, classify_upload_error_class, execute_with_retry,
+};
 
 #[cfg(test)]
 mod mod_guard_tests;
