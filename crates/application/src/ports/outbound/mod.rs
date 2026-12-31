@@ -24,6 +24,7 @@ pub mod screenshot;
 pub mod secret_store;
 pub mod state_store;
 pub mod storage;
+pub mod upload;
 pub mod workspace;
 
 pub use archive::ArchiveStorePort;
@@ -48,11 +49,11 @@ pub use merge_lock::{MergeLockHolder, MergeLockPort};
 pub use notify::{ChatNotifier, FanoutNotifier, NotifierPort, NotifyEvent, NullNotifier};
 pub use outbox::{MemoryOutboxStore, OutboxStorePort};
 pub use overview_inventory::{LivePanelInventory, OverviewInventoryPort};
-pub mod fold_drift_source;
-pub use fold_drift_source::FoldDriftSourcePort;
 pub use payment_gateway::{
     AuthorizationApproved, AuthorizationRequest, GatewayError, GatewayErrorKind, PaymentGatewayPort,
 };
+pub mod fold_drift_source;
+pub use fold_drift_source::FoldDriftSourcePort;
 pub use pr_report::{NullPrReporter, PrOpen, PrReporterPort, StorePrReporter};
 pub use probe::{ApiProbePort, ApiProof};
 pub use screenshot::{AppShot, ScreenshotPort};
@@ -61,5 +62,9 @@ pub use state_store::{
     mutate_shard, mutate_state, GitCheck, QuarantineEntry, ShardData, ShardKind, StateShard,
     StateStorePort, WorkerCaps, WorkerEntry,
 };
-pub use storage::StoragePort;
+pub use storage::{StorageAppend, StoragePort};
+pub use upload::{UploadSessionRecord, UploadSessionStorePort};
+pub mod retry;
+pub use retry::{FakeSleeper, SleeperPort};
+
 pub use workspace::{FileMeta, WorkspaceFilesPort};
