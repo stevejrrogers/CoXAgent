@@ -626,9 +626,17 @@ fn worktree_path_in_use(err: &str) -> Option<PathBuf> {
 /// still fall through to the engine-driven reconcile.
 fn checkout_blocked_by_dirty_tree(err: &str) -> bool {
     let e = err.to_ascii_lowercase();
-    e.contains("would be overwritten")
-        || e.contains("commit your changes or stash them")
-        || e.contains("please commit your changes or stash")
+    // Tracked residue: "Your local changes …" / "changes to the following
+    // files". Untracked residue: "The following untracked working tree files
+    // would be overwritten by checkout". Both are the same mechanical class —
+    // a dead run's files the checkout would clobber — so both must hit the
+    // stash-and-retry self-heal. Keep the `working tree` guard on the second
+    // family so a foreign `untracked … files` message elsewhere cannot trigger
+    // a stash loop.
+    let worktree_residue = (e.contains("changes to the following files")
+        || e.contains("untracked working tree files would be overwritten"))
+        && e.contains("working tree");
+    e.contains("local changes") || worktree_residue
 }
 
 /// The tickets whose finished-but-uncommitted residue an end-of-cycle sweep may
@@ -673,12 +681,28 @@ mod tests {
     #[test]
     fn dirty_tree_checkout_failures_are_recognised_for_a_mechanical_stash() {
         for msg in [
+            // Tracked residue: a modified tracked file blocks the checkout.
             "error: Your local changes to the following files would be overwritten by checkout:\n\tsrc/a.rs\nPlease commit your changes or stash them before you switch branches.",
+            // Untracked residue: a dead run's untracked file would be clobbered.
             "error: The following untracked working tree files would be overwritten by checkout:\n\tb.rs\nPlease move or remove them before you switch branches.",
-            "COMMIT YOUR CHANGES OR STASH THEM",
+            "untracked working tree files would be overwritten by checkout",
+            // Predicate is case-insensitive.
+            "ERROR: THE FOLLOWING UNTRACKED WORKING TREE FILES WOULD BE OVERWRITTEN BY CHECKOUT",
         ] {
             assert!(checkout_blocked_by_dirty_tree(msg), "should stash-and-retry: {msg:?}");
         }
+    }
+
+    #[test]
+    fn dirty_tree_predicate_matches_only_residue_wording_not_any_overwritten_file() {
+        // The guard keeps the stash path narrow: only git's working-tree residue
+        // diagnostics qualify, not every error that happens to say "overwritten".
+        assert!(!checkout_blocked_by_dirty_tree(
+            "error: some unrelated file would be overwritten by a plugin"
+        ));
+        assert!(!checkout_blocked_by_dirty_tree(
+            "hint: use 'git worktree remove' for a stale worktree"
+        ));
     }
 
     #[test]

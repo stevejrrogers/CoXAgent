@@ -5,6 +5,7 @@ members = [
     "crates/contracts",
     "crates/application",
     "crates/infrastructure",
+    "crates/infrastructure/telemetry",
     "crates/presentation",
     "crates/app",
     "crates/services/gateway",
@@ -27,6 +28,7 @@ repository = "https://github.com/org/coxagent"
 coxagent-domain = { path = "crates/domain" }
 coxagent-application = { path = "crates/application" }
 coxagent-infrastructure = { path = "crates/infrastructure", default-features = false }
+coxagent-infra-telemetry = { path = "crates/infrastructure/telemetry", default-features = false }
 coxagent-presentation = { path = "crates/presentation", default-features = false }
 
 # External

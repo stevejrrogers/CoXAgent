@@ -295,7 +295,11 @@ mod tests {
         assert_eq!(budget.backoff_ms(1), 100);
         assert_eq!(budget.backoff_ms(2), 200);
         assert_eq!(budget.backoff_ms(3), 350, "capped");
-        assert_eq!(budget.backoff_ms(99), 350, "no overflow at high retry counts");
+        assert_eq!(
+            budget.backoff_ms(99),
+            350,
+            "no overflow at high retry counts"
+        );
     }
 
     #[test]
@@ -321,7 +325,10 @@ mod tests {
 
     #[test]
     fn terminal_failures_never_retry() {
-        for class in [UploadFailureClass::Permanent, UploadFailureClass::Validation] {
+        for class in [
+            UploadFailureClass::Permanent,
+            UploadFailureClass::Validation,
+        ] {
             assert_eq!(
                 RetryPolicy::decide(class, RetryState::default(), RetryBudget::F473_DEFAULT),
                 RetryDecision::GiveUp(RetryGiveUp::Terminal)
@@ -342,11 +349,7 @@ mod tests {
         );
         assert_ne!(
             RetryPolicy::decide(UploadFailureClass::TransientStorage, state, budget),
-            RetryPolicy::decide(
-                UploadFailureClass::Permanent,
-                RetryState::default(),
-                budget
-            )
+            RetryPolicy::decide(UploadFailureClass::Permanent, RetryState::default(), budget)
         );
     }
 

@@ -21,9 +21,11 @@ pub mod panel_inventory_entry;
 /// Panel terminal-state contract (CXA-B192) — pure types + transition fn.
 pub mod panel_terminal_state;
 /// Per-panel terminal-state contract core (CXA-B252) — pure value types.
+pub mod telemetry_config;
 pub mod terminal_state;
 pub mod test_case;
 pub mod ticket;
+pub mod trace;
 pub mod transitions;
 /// Upload write-path aggregate + idempotent part apply (CXA-F492).
 pub mod upload;
@@ -50,6 +52,10 @@ pub use panel::{
     Panel, PanelLayoutSlot, PanelListing, PanelRegistry, PanelRegistryError, PanelVisibility,
     UnknownSlot,
 };
+pub use telemetry_config::{
+    TelemetryBackend, TelemetryConfig, TelemetryConfigError, DEFAULT_MAX_ATTR_LEN,
+};
 pub use ticket::{Design, TechnicalDesign, Ticket, UxDesign};
+pub use trace::{child_of, mint_root, SpanId, TraceContextError, TraceFlags, TraceId, TraceParent};
 pub use version::{Bump, SemVer};
 pub use wip_checkpoint::WipCheckpoint;
