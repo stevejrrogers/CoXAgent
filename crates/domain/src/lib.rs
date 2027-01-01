@@ -24,6 +24,7 @@ pub mod panel_terminal_state;
 pub mod telemetry_config;
 pub mod terminal_state;
 pub mod test_case;
+pub mod throughput;
 pub mod ticket;
 pub mod trace;
 pub mod transitions;

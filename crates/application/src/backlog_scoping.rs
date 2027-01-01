@@ -92,26 +92,27 @@ pub(crate) fn open_backlog(
 /// next, and a goal derived from it is noise.
 fn sprint_capacity(state: &ProjectState) -> usize {
     const FLOOR: usize = 3;
+    const CEILING: usize = 12;
     let history: Vec<usize> = state.sprints.iter().rev().take(5).map(|s| s.done).collect();
     if history.is_empty() {
-        return FLOOR * 2;
+        return FLOOR;
     }
-    let avg = history.iter().sum::<usize>() / history.len().max(1);
+    // Commit to measured throughput, not historical optimism: median of the
+    // last three closed sprints, never more than +25% above it.
+    let sample: Vec<usize> = history.iter().copied().take(3).collect();
+    let measured = coxagent_domain::throughput::median_completed(&sample)
+        .unwrap_or(0)
+        .max(1);
+    let allowed = measured.saturating_add(measured / 4);
     // Approved reverted work (CXA-F047) is value the velocity history credits
     // but the product never kept: each human-confirmed revert hands back one
-    // seat, so the next cycle plans against delivery that actually stuck.
-    // DELIBERATE timescale: the discount is durable (per-ticket learning),
-    // unlike the last-5-sprint velocity window — a confirmed revert stays a
-    // fact about that ticket. Only APPROVED events weigh in — a pending
-    // detection may be a false positive and a dismissed one was judged to
-    // be. The ledger is bounded (oldest trimmed) and clamped by FLOOR below,
-    // so the discount can never zero out planning.
+    // seat. Only APPROVED events weigh in.
     let reverted = state
         .reverted_work
         .iter()
         .filter(|e| e.decision == crate::state::RevertDecision::Approved)
         .count();
-    (avg + avg / 2).saturating_sub(reverted).max(FLOOR)
+    allowed.saturating_sub(reverted).clamp(FLOOR, CEILING)
 }
 
 /// How many committed tickets have shipped — for the burndown/progress view.
@@ -250,21 +251,22 @@ mod tests {
 
     #[test]
     fn approved_reverts_discount_next_cycle_planning() {
-        // Velocity 6 → capacity 9 (half-step of stretch).
+        // Velocity 6 → capacity 7 (median + 25%, integer-rounded).
         let clean = velocity_state(&[6, 6], &[]);
-        assert_eq!(sprint_capacity(&clean), 9);
+        assert_eq!(sprint_capacity(&clean), 7);
         // Only APPROVED events weigh in: a pending detection may be a false
-        // positive and a dismissed one was judged to be.
+        // positive and a dismissed one was judged to be. Neither discounts,
+        // so both match the clean capacity.
         let pending = velocity_state(
             &[6, 6],
             &[revert_event("CXA-F041", RevertDecision::Pending)],
         );
-        assert_eq!(sprint_capacity(&pending), 9);
+        assert_eq!(sprint_capacity(&pending), 7);
         let dismissed = velocity_state(
             &[6, 6],
             &[revert_event("CXA-F041", RevertDecision::Dismissed)],
         );
-        assert_eq!(sprint_capacity(&dismissed), 9);
+        assert_eq!(sprint_capacity(&dismissed), 7);
         let approved = velocity_state(
             &[6, 6],
             &[
@@ -272,7 +274,7 @@ mod tests {
                 revert_event("CXA-B002", RevertDecision::Approved),
             ],
         );
-        assert_eq!(sprint_capacity(&approved), 7);
+        assert_eq!(sprint_capacity(&approved), 5);
     }
 
     #[test]
@@ -288,9 +290,9 @@ mod tests {
     #[test]
     fn capacity_follows_what_the_team_actually_finished() {
         // A team shipping ~4 a sprint commits to 6, not to the whole backlog.
-        assert_eq!(sprint_capacity(&with_history(&[4, 4, 4])), 6);
-        // A brand-new project has no history to go on; start modest.
-        assert_eq!(sprint_capacity(&with_history(&[])), 6);
+        assert_eq!(sprint_capacity(&with_history(&[4, 4, 4])), 5);
+        // A brand-new project has no history to go on; start at the floor.
+        assert_eq!(sprint_capacity(&with_history(&[])), 3);
         // Even a team that shipped nothing commits to something — a sprint of
         // zero would never recover.
         assert_eq!(sprint_capacity(&with_history(&[0, 0])), 3);
