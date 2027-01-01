@@ -87,10 +87,12 @@ impl UploadRetryFailure {
     pub fn last_failure_reason(&self) -> &str {
         match self {
             Self::Exhausted {
-                last_failure_reason, ..
+                last_failure_reason,
+                ..
             }
             | Self::Terminal {
-                last_failure_reason, ..
+                last_failure_reason,
+                ..
             } => last_failure_reason,
         }
     }
@@ -111,9 +113,7 @@ impl UploadRetryFailure {
         match self {
             Self::Exhausted { .. } => "retry_exhausted",
             Self::Terminal { last_class, .. } => match last_class {
-                UploadFailureClass::Permanent | UploadFailureClass::Validation => {
-                    "upload_rejected"
-                }
+                UploadFailureClass::Permanent | UploadFailureClass::Validation => "upload_rejected",
                 UploadFailureClass::TransientStorage => "storage_unavailable",
             },
         }
@@ -167,9 +167,7 @@ impl<'a, S: SleeperPort + ?Sized> RetryUploadUseCase<'a, S> {
                         attempts: state.attempts,
                         retries_used: state.retries_used,
                         resumed_from_offset: resume_from_offset,
-                        recovered_after: last_failure
-                            .as_ref()
-                            .map(|(_, reason)| reason.clone()),
+                        recovered_after: last_failure.as_ref().map(|(_, reason)| reason.clone()),
                     });
                 }
                 Err(failure) => {

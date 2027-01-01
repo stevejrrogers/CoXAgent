@@ -47,9 +47,7 @@ impl FakeSleeper {
     /// Total virtual time waited.
     #[must_use]
     pub fn total_waited_ms(&self) -> u64 {
-        self.waits_ms()
-            .into_iter()
-            .fold(0u64, u64::saturating_add)
+        self.waits_ms().into_iter().fold(0u64, u64::saturating_add)
     }
 }
 
