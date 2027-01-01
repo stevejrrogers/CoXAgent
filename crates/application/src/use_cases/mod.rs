@@ -28,6 +28,7 @@ pub mod question_batching;
 pub mod readiness_preflight;
 pub mod recover;
 pub mod refine_ticket;
+pub mod reset_sprint_commitment;
 pub mod release_assembly;
 pub mod repro_url;
 pub mod restore;
@@ -107,6 +108,10 @@ pub use release_assembly::{
 };
 pub use repro_url::{
     resolve_repro_url, ReproSource, ReproUrl, ReproUrlSnapshot, ResolveReproUrlUseCase,
+};
+pub use reset_sprint_commitment::{
+    apply_plan, plan_reset, undo_reset, ApplyPlan, CommitmentHistoryEntry, CommitmentRecord,
+    CommitmentState, CommitmentStorePort, ResetError, UndoEntry, WorkLogPort,
 };
 pub use restore::{RestoreOutcome, RestoreRequest, RestoreWorkspaceUseCase};
 pub use run_ba::RunBaUseCase;
