@@ -31,7 +31,7 @@ use tokio_stream::wrappers::IntervalStream;
 use tokio_stream::{Stream, StreamExt};
 
 use crate::middleware::{
-    auth_rate_max, auth_rate_window, cors_layer, rate_limit_mw, telemetry_mw, RateLimiter,
+    auth_rate_max, auth_rate_window, cors_layer, rate_limit_mw, telemetry_mw, trace_mw, RateLimiter,
 };
 
 mod account_admin;
@@ -1235,6 +1235,9 @@ pub async fn serve_full(
     let app = app.layer(axum::middleware::from_fn(move |req, next| {
         telemetry_mw(req, next, Arc::clone(&telemetry_registry))
     }));
+    // W3C trace-context propagation sits outside telemetry so the trace id is
+    // present on every response, even 429/5xx, and downstream hops can join it.
+    let app = app.layer(axum::middleware::from_fn(trace_mw));
 
     // --- Metrics admin listener (CXA-C039) ---
     // Served by gateway/realtime roles (and the all-in-one); knowledge pods

@@ -410,19 +410,18 @@ impl GitPort for SystemGit {
     }
 
     async fn worktree_remove(&self, work_dir: &Path, path: &Path) -> Result<(), PortError> {
-        let path = path.to_string_lossy();
-        // Best-effort: `path` may not exist yet (first-ever rollback) or its
-        // registration may be stale (directory removed out-of-band) — either
-        // way, `prune` leaves the repo clean for the next `worktree_add`.
-        let _ = git(work_dir, &["worktree", "remove", "--force", &path]).await;
+        let path_str = path.to_string_lossy();
+        // `git()` already turns a non-zero status into a backend error with
+        // stderr (e.g. `fatal: '<path>' is a main working tree`). Honoring that
+        // result is the point: the previous implementation ignored it and
+        // unconditionally deleted the directory, so a cleanup aimed at a
+        // stale worktree could wipe the LIVE checkout.
+        git(work_dir, &["worktree", "remove", "--force", &path_str]).await?;
+        // Only after git has unregistered the worktree may the directory be
+        // removed. `worktree prune` cleans up stale registrations; deleting a
+        // directory git still tracks would leave a broken registration behind.
         let _ = git(work_dir, &["worktree", "prune"]).await;
-        // `git worktree remove --force` deletes tracked files but leaves
-        // untracked/ignored ones (notably the huge per-worktree `target/` build
-        // cache) behind, so the directory still consumes disk. That is how
-        // abandoned worktrees silently ate tens of GB. Clear any leftover dir —
-        // it is no longer a registered worktree, so nothing the team works in
-        // lives there anymore. Best-effort and never fatal.
-        let dir = Path::new(path.as_ref());
+        let dir = Path::new(path_str.as_ref());
         if dir.exists() {
             let _ = std::fs::remove_dir_all(dir);
         }
@@ -868,6 +867,63 @@ mod tests {
             .expect("worktree_add must recover from a stale registration");
         assert!(slot_dir.exists());
         assert_eq!(fs::read_to_string(slot_dir.join("a.txt")).unwrap(), "v1");
+    }
+
+    #[tokio::test]
+    async fn worktree_remove_refuses_to_delete_the_main_working_tree() {
+        let tmp = tempfile::tempdir().unwrap();
+        let g = SystemGit::new();
+        init_repo(tmp.path()).await;
+        fs::write(tmp.path().join("a.txt"), "v1").unwrap();
+        g.commit_all(tmp.path(), "feat: v1", &author())
+            .await
+            .unwrap();
+
+        // The regression: the old adapter ignored git's non-zero result and
+        // unconditionally called `remove_dir_all`, so a cleanup aimed at a
+        // stale worktree could wipe the LIVE checkout. Git refuses to remove
+        // the main working tree; the adapter must honour that and surface the
+        // failure rather than deleting the repo out from under the caller.
+        let err = g.worktree_remove(tmp.path(), tmp.path()).await.unwrap_err();
+        assert!(
+            err.to_string().contains("main working tree"),
+            "expected git's main-worktree protection, got: {err}"
+        );
+        assert!(
+            tmp.path().join(".git").exists() && tmp.path().join("a.txt").exists(),
+            "main working tree must survive a refused removal"
+        );
+    }
+
+    #[tokio::test]
+    async fn worktree_remove_propagates_failure_for_an_unregistered_path() {
+        let tmp = tempfile::tempdir().unwrap();
+        let g = SystemGit::new();
+        init_repo(tmp.path()).await;
+        fs::write(tmp.path().join("a.txt"), "v1").unwrap();
+        g.commit_all(tmp.path(), "feat: v1", &author())
+            .await
+            .unwrap();
+
+        // A plain directory that git does not know as a worktree must not be
+        // silently accepted (or deleted) as if it had been released.
+        let stray = tmp.path().parent().unwrap().join(format!(
+            "{}-stray",
+            tmp.path().file_name().unwrap().to_string_lossy()
+        ));
+        fs::create_dir_all(&stray).unwrap();
+        fs::write(stray.join("keep.txt"), "not a worktree").unwrap();
+
+        let err = g.worktree_remove(tmp.path(), &stray).await.unwrap_err();
+        assert!(
+            !err.to_string().is_empty(),
+            "failed git removal must return the backend error"
+        );
+        assert!(
+            stray.join("keep.txt").exists(),
+            "a directory git refused to release must not be deleted"
+        );
+        let _ = fs::remove_dir_all(&stray);
     }
 
     #[tokio::test]
