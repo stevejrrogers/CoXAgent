@@ -51,6 +51,7 @@ pub mod project_boundary;
 pub mod prompts;
 pub mod prompts_resolve;
 pub mod regression;
+pub mod rc_verification;
 pub mod release_candidates;
 pub mod repo_map;
 pub mod repro_url;

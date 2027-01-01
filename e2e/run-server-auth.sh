@@ -53,8 +53,13 @@ export COXAGENT_PORT="$PORT"
 COXAGENT_METRICS_PORT="$(pick_free_loopback_port)"
 export COXAGENT_METRICS_PORT
 echo "fixture metrics admin port: $COXAGENT_METRICS_PORT" >&2
-export COXAGENT_ADMIN_USER="${COXAGENT_ADMIN_USER:-adminos}"
-export COXAGENT_ADMIN_PASSWORD="${COXAGENT_ADMIN_PASSWORD:-ChangeMe_12345}"
+# Pinned, not inherited: the helpers and specs hardcode these coordinates
+# (helpers-auth.mjs), so an ambient COXAGENT_ADMIN_USER/_PASSWORD (e.g. a
+# production-like deploy env) must not silently create a different account
+# here — every auth spec would sign in against credentials that do not exist.
+# Hermetic fixtures own their identity (CXA-F497).
+export COXAGENT_ADMIN_USER="adminos"
+export COXAGENT_ADMIN_PASSWORD="ChangeMe_12345"
 # Child + identity proof + hold-open wrapper (see run-server.sh): the login
 # probe below needs the wrapper alive, and the EXIT trap hands Playwright's
 # TERM down to the server.
