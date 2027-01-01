@@ -27,15 +27,15 @@ use crate::error::{AppError, PortError};
 use crate::ports::outbound::SleeperPort;
 use crate::use_cases::upload::{PutUploadCommand, PutUploadReceipt, PutUploadUseCase};
 
-use super::upload_retry::{RetryUploadUseCase, UploadRetryFailure, UploadRetryInput, UploadRetryOutcome};
+use super::upload_retry::{
+    RetryUploadUseCase, UploadRetryFailure, UploadRetryInput, UploadRetryOutcome,
+};
 
 /// Map one failed F492 upload attempt to the retry failure taxonomy.
 #[must_use]
 pub fn classify_upload_error(err: &AppError) -> UploadAttemptFailure {
     match err {
-        AppError::Port(PortError::Backend(detail)) => {
-            UploadAttemptFailure::Storage(detail.clone())
-        }
+        AppError::Port(PortError::Backend(detail)) => UploadAttemptFailure::Storage(detail.clone()),
         // The session moved between load and save: a fresh attempt re-reads
         // the session and resumes from the stored offset, so this is
         // retryable state contention, not a client-permanent reject.
@@ -114,7 +114,9 @@ pub async fn execute_with_retry<S: SleeperPort + ?Sized>(
     now_unix: i64,
 ) -> Result<UploadRetryOutcome<PutUploadReceipt>, UploadRetryFailure> {
     RetryUploadUseCase::new(sleeper)
-        .execute(input, |_attempt| attempt_once(put, command.clone(), now_unix))
+        .execute(input, |_attempt| {
+            attempt_once(put, command.clone(), now_unix)
+        })
         .await
 }
 

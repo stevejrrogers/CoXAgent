@@ -134,8 +134,7 @@ pub use upload::{
 pub mod upload_retry;
 pub mod upload_retry_operation;
 pub use upload_retry::{
-    RetryAttribution, RetryUploadUseCase, UploadRetryFailure, UploadRetryInput,
-    UploadRetryOutcome,
+    RetryAttribution, RetryUploadUseCase, UploadRetryFailure, UploadRetryInput, UploadRetryOutcome,
 };
 pub use upload_retry_operation::{
     attempt_once, classify_upload_error, classify_upload_error_class, execute_with_retry,

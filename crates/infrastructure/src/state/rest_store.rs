@@ -5,6 +5,7 @@ use async_trait::async_trait;
 use coxagent_application::ports::outbound::{StateStorePort, WorkerCaps, WorkerEntry};
 use coxagent_application::state::ProjectState;
 use coxagent_application::PortError;
+use coxagent_domain::trace::{mint_root, TRACEPARENT_HEADER};
 use coxagent_domain::TicketId;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -128,6 +129,11 @@ impl RestStateStore {
             .build()
             .map_err(|e| PortError::Backend(format!("http build: {e}")))?;
         let mut rb = client.post(url).json(&body);
+        // Propagate W3C trace context to the gateway (CXA-C034); the caller's
+        // active trace is already in scope via the request span, but using the
+        // pure domain mint here keeps this adapter decoupled from a global
+        // tracer while still giving every store call a valid parent.
+        rb = rb.header(TRACEPARENT_HEADER, mint_root().to_header());
         if let Some(tok) = &self.cfg.token {
             rb = rb.bearer_auth(tok);
         }
