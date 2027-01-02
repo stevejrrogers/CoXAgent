@@ -627,6 +627,21 @@ pub struct FlowMetrics {
     /// Workable inventory (Ready + designed-Pending) over velocity: how many
     /// days of runway the prep roles have banked. `None` with zero velocity.
     pub runway_days: Option<f64>,
+    /// Currently-open PRs.
+    pub open_prs: u64,
+    /// Open PRs that have already needed ≥1 DEV fix push after opening — the
+    /// review↔fix rework the agents had to do before the PR could land. A
+    /// LEADING proxy for output quality: read from live-retained
+    /// `pr_fix_attempts` (which is dropped on close), so it measures pressure on
+    /// PRs still open, NOT a historical first-pass-merge rate. The lagging
+    /// all-time "merged without rework" number needs bookkeeping captured at
+    /// each merge site — tracked as a follow-up, not faked here.
+    pub open_prs_needing_rework: u64,
+    /// Open PRs stuck in a fix↔review ping-pong (≥2 fix pushes) — the ones
+    /// closest to escalating to a human. Mirrors the tuning `prs_stuck` signal.
+    pub open_prs_stuck: u64,
+    /// `open_prs_needing_rework / open_prs`. `None` when no PRs are open.
+    pub open_rework_rate: Option<f64>,
 }
 
 fn parse_rfc3339_secs(s: &str) -> Option<i64> {
@@ -716,6 +731,24 @@ pub fn flow_metrics(state: &crate::state::ProjectState, now_rfc3339: &str) -> Fl
         .map(|s| s as f64)
         .collect();
     let metered = state.spend.total_cost_usd;
+    // Rework pressure on PRs still open. Only count fix records whose PR is
+    // actually open, so a stale entry can't inflate the signal.
+    let open_nums: std::collections::BTreeSet<u64> =
+        state.open_prs.iter().map(|p| p.number).collect();
+    let open_prs = open_nums.len() as u64;
+    let mut open_prs_needing_rework = 0u64;
+    let mut open_prs_stuck = 0u64;
+    for (num, attempts) in &state.pr_fix_attempts {
+        if !open_nums.contains(num) {
+            continue;
+        }
+        if *attempts >= 1 {
+            open_prs_needing_rework += 1;
+        }
+        if *attempts >= 2 {
+            open_prs_stuck += 1;
+        }
+    }
     FlowMetrics {
         delivered_total,
         delivered_7d,
@@ -727,6 +760,11 @@ pub fn flow_metrics(state: &crate::state::ProjectState, now_rfc3339: &str) -> Fl
             .then(|| metered / delivered_total as f64),
         unmetered_runs: state.spend.unmetered_runs,
         runway_days: (velocity > 0.0).then(|| workable as f64 / velocity),
+        open_prs,
+        open_prs_needing_rework,
+        open_prs_stuck,
+        open_rework_rate: (open_prs > 0)
+            .then(|| open_prs_needing_rework as f64 / open_prs as f64),
     }
 }
 
@@ -751,5 +789,38 @@ mod flow_tests {
         assert!(m.lead_time_median_hours.is_none());
         assert!(m.cost_per_delivered_usd.is_none());
         assert!(m.runway_days.is_none());
+        assert_eq!(m.open_prs, 0);
+        assert_eq!(m.open_prs_needing_rework, 0);
+        assert!(m.open_rework_rate.is_none());
+    }
+
+    fn open_pr(number: u64) -> crate::ports::outbound::PrOpen {
+        crate::ports::outbound::PrOpen {
+            number,
+            title: String::new(),
+            head: String::new(),
+            base: String::new(),
+            url: String::new(),
+            author: String::new(),
+            ci: String::new(),
+            mergeable: true,
+            created: String::new(),
+        }
+    }
+
+    #[test]
+    fn rework_pressure_counts_only_open_prs_with_fix_pushes() {
+        let mut s = crate::state::ProjectState::default();
+        s.open_prs = vec![open_pr(10), open_pr(11), open_pr(12), open_pr(13)];
+        // 10 landed clean (no record), 11 needed one fix, 12 is ping-ponging,
+        // 99 is a stale record for an already-closed PR — must be ignored.
+        s.pr_fix_attempts.insert(11, 1);
+        s.pr_fix_attempts.insert(12, 3);
+        s.pr_fix_attempts.insert(99, 5);
+        let m = flow_metrics(&s, "2026-12-24T00:00:00Z");
+        assert_eq!(m.open_prs, 4);
+        assert_eq!(m.open_prs_needing_rework, 2); // 11 and 12, not 13, not stale 99
+        assert_eq!(m.open_prs_stuck, 1); // only 12 (≥2)
+        assert_eq!(m.open_rework_rate, Some(0.5)); // 2 of 4
     }
 }
