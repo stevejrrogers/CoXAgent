@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! Public share links (CXA-F069): the admin mint/list/revoke endpoints for
 //! unguessable per-project URLs that unlock a read-only status page. The

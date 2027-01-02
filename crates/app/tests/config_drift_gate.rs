@@ -1,26 +1,26 @@
-// Config-drift compile gate — TDD contract for CXA-F021 ("Fix missing coverage
-// field and add a Config-drift compile gate"), written BEFORE any implementation.
-//
-// Every test below encodes exactly one acceptance criterion from the ticket.
-// The three additions to the config surface that CXA-F021 must land:
-//
-//   1. `coxagent_application::config::CoverageConfig`, carrying at least
-//      `.enabled: bool` and `.threshold: u32`.
-//   2. A `#[serde(default)] pub coverage: CoverageConfig` field on the existing
-//      top-level `Config`, with documented defaults enabled=true, threshold=3,
-//      produced by an explicit container default rather than Rust's derived
-//      zero-value `{false, 0}` (COX-B043).
-//   3. A schema anchor naming whether a persisted document predates / matches /
-//      exceeds what this running build understands (`CONFIG_SCHEMA_VERSION`),
-//      used by load to refuse an incompatible persisted schema before accepting
-//      it (fail-closed, like state.json's json_store.parse_checked).
-//
-// AC -> test mapping (see ticket CXA-F021):
-//   AC1 round-trip        -> coverage_section_round_trips_exactly_on_disk
-//   AC2 omitted-field def -> omitted_coverage_applies_the_documented_defaults
-//   AC3 drift gate        -> newer_persisted_schema_is_refused_at_load_not_defaulted
-//   AC4 hot reload        -> threshold_change_reaches_the_next_pass_without_a_restart
-//   AC5 bump migration    -> prior_version_state_migrates_and_preserves_user_coverage
+//! Config-drift compile gate — TDD contract for CXA-F021 ("Fix missing coverage
+//! field and add a Config-drift compile gate"), written BEFORE any implementation.
+//!
+//! Every test below encodes exactly one acceptance criterion from the ticket.
+//! The three additions to the config surface that CXA-F021 must land:
+//!
+//!   1. `coxagent_application::config::CoverageConfig`, carrying at least
+//!      `.enabled: bool` and `.threshold: u32`.
+//!   2. A `#[serde(default)] pub coverage: CoverageConfig` field on the existing
+//!      top-level `Config`, with documented defaults enabled=true, threshold=3,
+//!      produced by an explicit container default rather than Rust's derived
+//!      zero-value `{false, 0}` (COX-B043).
+//!   3. A schema anchor naming whether a persisted document predates / matches /
+//!      exceeds what this running build understands (`CONFIG_SCHEMA_VERSION`),
+//!      used by load to refuse an incompatible persisted schema before accepting
+//!      it (fail-closed, like state.json's json_store.parse_checked).
+//!
+//! AC -> test mapping (see ticket CXA-F021):
+//!   AC1 round-trip        -> coverage_section_round_trips_exactly_on_disk
+//!   AC2 omitted-field def -> omitted_coverage_applies_the_documented_defaults
+//!   AC3 drift gate        -> newer_persisted_schema_is_refused_at_load_not_defaulted
+//!   AC4 hot reload        -> threshold_change_reaches_the_next_pass_without_a_restart
+//!   AC5 bump migration    -> prior_version_state_migrates_and_preserves_user_coverage
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use coxagent_application::artifacts::{

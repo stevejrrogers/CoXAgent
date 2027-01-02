@@ -1,4 +1,4 @@
-// Part of the composition root split by concern — see lib.rs.
+//! Part of the composition root split by concern — see lib.rs.
 #![allow(clippy::wildcard_imports)]
 //! The command shims: wrappers on PATH that pipe tool output through
 //! `coxagent compress`, and the byte-exact bypass for git content.

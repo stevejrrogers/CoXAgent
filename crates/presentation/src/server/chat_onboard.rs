@@ -1,4 +1,4 @@
-// Part of the server module split by concern — see server/mod.rs.
+//! Part of the server module split by concern — see server/mod.rs.
 //! Chat-driven project onboarding: the bridge that makes `ACTION: new_project`
 //! and `ACTION: import` real. The chat prompt has advertised both for months
 //! while nothing installed the callbacks — users confirmed the action and got

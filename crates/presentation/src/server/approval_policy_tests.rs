@@ -1,7 +1,7 @@
-// CXA-F303 endpoint tests: the approval-policy surface (GET + the two
-// operator flips) behind the REAL `auth_mw`, answered in-process via
-// `tower::ServiceExt::oneshot` — no TCP port, no engine spawn, the same
-// discipline as the /store guard tests (deterministic CXA-B037 rule).
+//! CXA-F303 endpoint tests: the approval-policy surface (GET + the two
+//! operator flips) behind the REAL `auth_mw`, answered in-process via
+//! `tower::ServiceExt::oneshot` — no TCP port, no engine spawn, the same
+//! discipline as the /store guard tests (deterministic CXA-B037 rule).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use super::*;

@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 //! The trend sentinel: the team's STRATEGIC eye.
 //!
 //! Every role reacts to its own queue; nobody was reading the week. Bug inflow

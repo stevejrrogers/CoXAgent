@@ -1,5 +1,5 @@
-// Split from server/mod.rs — auth_mw's write-gate policy for PR review
-// actions (COX-B038).
+//! Split from server/mod.rs — auth_mw's write-gate policy for PR review
+//! actions (COX-B038).
 #![allow(clippy::wildcard_imports)]
 use super::*;
 use coxagent_application::auth::AuthRole;

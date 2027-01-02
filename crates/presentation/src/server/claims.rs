@@ -1,4 +1,4 @@
-// Part of the server module split by concern — see server/mod.rs.
+//! Part of the server module split by concern — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! The human claim lifecycle over HTTP (CXA-F283): `takeover` pulls a
 //! claimable ticket into the caller's own `InProgress` claim (or takes over a

@@ -1,4 +1,4 @@
-// Part of the composition root split by concern — see lib.rs.
+//! Part of the composition root split by concern — see lib.rs.
 //! `charge-demo` composition (CXA-F469.r1): wire the REAL offline adapter and
 //! retry use case, with injected zero sleep, then render the terminal outcome.
 

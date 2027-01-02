@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 //! The metrics admin listener (CXA-C039): a separate, unauthenticated,
 //! loopback-only axum server exposing operational metrics to a scraper.
 //!

@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 //! Addressing human PR feedback: the DEV pass that answers review comments.
 
 use super::RunCycleUseCase;

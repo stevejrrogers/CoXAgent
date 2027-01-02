@@ -1,4 +1,4 @@
-// Part of the `state` module split by bounded context — see state/mod.rs.
+//! Part of the `state` module split by bounded context — see state/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! The human governance-attention ledger (CXA-F230): an append-only, bounded
 //! record of every discrete operator review decision, tagged with the

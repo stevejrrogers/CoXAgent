@@ -1,4 +1,4 @@
-// Part of the `state` module split by bounded context — see state/mod.rs.
+//! Part of the `state` module split by bounded context — see state/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! Chat types: messages, channels, comments, and agent questions.
 

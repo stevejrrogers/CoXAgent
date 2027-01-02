@@ -1,4 +1,4 @@
-// Part of the `state` module split by bounded context — see state/mod.rs.
+//! Part of the `state` module split by bounded context — see state/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! Work types: sprints, milestones, failures, spend and self-tuning.
 

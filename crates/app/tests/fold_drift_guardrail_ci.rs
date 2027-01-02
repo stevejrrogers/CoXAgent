@@ -1,3 +1,9 @@
+//! Module documentation for `crates/app/tests/fold_drift_guardrail_ci.rs`.
+//!
+//! This file is part of the CXA-C049 documentation ratchet: every
+//! source file carries an inner-doc header so the debt sweep can
+//! distinguish documented modules from orphaned ones.
+
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 //! CXA-B302 — wire the drift guardrail into the dev-gate: pass, fail-with-
 //! report and re-freeze-guidance paths, all over injected fake ports

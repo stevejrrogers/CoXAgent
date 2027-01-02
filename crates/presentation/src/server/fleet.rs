@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! The cross-project fleet river (CXA-F233): one SSE stream of every agent's
 //! live activity across ALL registered projects at once. Where `/api/projects/

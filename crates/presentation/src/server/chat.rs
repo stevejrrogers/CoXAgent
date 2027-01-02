@@ -1,7 +1,7 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — the children reach back into the parent's items wholesale, and
-// enumerating ~200 shared types here would turn every rename into a two-file
-// edit. Wildcard is the honest shape of that relationship.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — the children reach back into the parent's items wholesale, and
+//! enumerating ~200 shared types here would turn every rename into a two-file
+//! edit. Wildcard is the honest shape of that relationship.
 #![allow(clippy::wildcard_imports)]
 //! The system chat surface: channels, DMs, reactions, uploads, delivery.
 //!

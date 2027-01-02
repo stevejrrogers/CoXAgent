@@ -1,4 +1,4 @@
-// LOCKDOWN: CXA-MYP-B001 — cap enforcement in the targeted burn admission.
+//! LOCKDOWN: CXA-MYP-B001 — cap enforcement in the targeted burn admission.
 //! The burn commits AT MOST `MAX_COMMITTED_BUGS` (8) high-priority open bugs;
 //! a ninth candidate must be refused with an explicit reason, never silently
 //! admitted beyond the operator's committed set. Diagnosis:

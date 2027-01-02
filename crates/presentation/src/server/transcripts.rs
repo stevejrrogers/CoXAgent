@@ -1,4 +1,4 @@
-// Part of the server module split by concern — see server/mod.rs.
+//! Part of the server module split by concern — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! Agent transcripts and live logs: the tail endpoint the dashboard's live
 //! log view polls, and the per-run transcript listing/download.

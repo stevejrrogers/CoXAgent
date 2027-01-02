@@ -1,8 +1,8 @@
-// In-process verification of the archive read-back (CXA-F274), on the shared
-// store_rpc_test_support harness: requests answered via `tower::ServiceExt::
-// oneshot`, the real `auth_mw` layering exactly as `serve_full` mounts it, and
-// ArchiveStorePort doubles — the real in-memory adapter plus a failing one.
-// Pure: no server, no host harness, no TCP port.
+//! In-process verification of the archive read-back (CXA-F274), on the shared
+//! store_rpc_test_support harness: requests answered via `tower::ServiceExt::
+//! oneshot`, the real `auth_mw` layering exactly as `serve_full` mounts it, and
+//! ArchiveStorePort doubles — the real in-memory adapter plus a failing one.
+//! Pure: no server, no host harness, no TCP port.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![allow(clippy::wildcard_imports)]
 

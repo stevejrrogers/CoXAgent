@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 //! The SM as a real orchestrator, not a figurehead: every leader cycle it
 //! polices the sprint deterministically (zero tokens) — work outside the
 //! committed scope gets called out and legalised, committed work that is not

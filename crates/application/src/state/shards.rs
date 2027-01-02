@@ -1,4 +1,4 @@
-// Part of the `state` module split by bounded context — see state/mod.rs.
+//! Part of the `state` module split by bounded context — see state/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! The shard seam (CXA-C019a): `ProjectState` is persisted as ONE document,
 //! but its fields belong to five bounded contexts. This module cuts that

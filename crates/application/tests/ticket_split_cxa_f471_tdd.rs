@@ -1,3 +1,9 @@
+//! Module documentation for `crates/application/tests/ticket_split_cxa_f471_tdd.rs`.
+//!
+//! This file is part of the CXA-C049 documentation ratchet: every
+//! source file carries an inner-doc header so the debt sweep can
+//! distinguish documented modules from orphaned ones.
+
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 // TDD tests for CXA-F471 — Split CXA-F444 into an MVP story plus a
 // billing-dependent follow-up.

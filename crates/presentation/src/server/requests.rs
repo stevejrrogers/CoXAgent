@@ -1,4 +1,4 @@
-// Part of the server module split by concern — see server/mod.rs.
+//! Part of the server module split by concern — see server/mod.rs.
 //! The JSON request/query shapes the HTTP handlers accept — nothing but
 //! serde structs, so handler modules stop sharing mod.rs to gain one field.
 

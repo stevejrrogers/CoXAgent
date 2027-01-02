@@ -1,4 +1,4 @@
-// Split from server/mod.rs — avatar/media upload hardening tests.
+//! Split from server/mod.rs — avatar/media upload hardening tests.
 #![allow(clippy::wildcard_imports)]
 use super::*;
 use axum::extract::FromRequest;

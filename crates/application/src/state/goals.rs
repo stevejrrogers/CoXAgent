@@ -1,4 +1,4 @@
-// Part of the `state` module split by bounded context — see state/mod.rs.
+//! Part of the `state` module split by bounded context — see state/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! The goal-line outcome ledger (CXA-F228): declared product goals, and the
 //! append-only record of which verified deliverable advanced which goal.

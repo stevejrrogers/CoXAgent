@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 //! SA reviews open PRs: verdicts, review records, blast-radius hints.
 
 use super::{diff_has_conflict_markers, ReviewVerdict, RunCycleUseCase};

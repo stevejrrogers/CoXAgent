@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 //! The release cut: the ONLY place the product version moves.
 //!
 //! On a configurable cadence the leader scans conventional-commit subjects

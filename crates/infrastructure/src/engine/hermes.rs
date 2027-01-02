@@ -1,3 +1,10 @@
+//! `HermesEngine` — infrastructure adapter for the `hermes` agent binary.
+//!
+//! Mirrors the other engine adapters: it translates the application-layer
+//! [`AgentEnginePort`](coxagent_application::ports::outbound::engine::AgentEnginePort)
+//! request into a sandboxed CLI invocation and maps the process result back
+//! into an [`AgentOutcome`](coxagent_application::ports::outbound::engine::AgentOutcome).
+
 use async_trait::async_trait;
 use coxagent_application::ports::outbound::engine::{
     AgentEnginePort, AgentOutcome, AgentRequest, SandboxStatus, Usage,

@@ -1,4 +1,4 @@
-// LOCKDOWN: CXA-MYP-B004 — severity-1/2 burns commit HIGH bugs only.
+//! LOCKDOWN: CXA-MYP-B004 — severity-1/2 burns commit HIGH bugs only.
 use coxagent_application::selection::validate_committed_bug_ids;
 use coxagent_domain::Priority;
 

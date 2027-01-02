@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 //! Learning from merged-then-reverted work (CXA-F047).
 //!
 //! A `git revert` that lands on the base branch undoes already-shipped work:

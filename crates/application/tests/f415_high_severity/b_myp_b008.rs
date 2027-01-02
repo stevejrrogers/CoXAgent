@@ -1,4 +1,4 @@
-// LOCKDOWN: CXA-MYP-B008 — completion invariant keyed on real Fixed/Verified.
+//! LOCKDOWN: CXA-MYP-B008 — completion invariant keyed on real Fixed/Verified.
 use coxagent_application::selection::{burn_exit, BurnExit};
 use coxagent_domain::{Priority, Role, Status};
 

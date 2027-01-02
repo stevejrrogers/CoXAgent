@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface — see
-// use_cases/cycle/mod.rs.
+//! One logical module split across files for merge-conflict surface — see
+//! use_cases/cycle/mod.rs.
 //! Backlog hygiene pass — the SM proactively triaging the on-hold mountain
 //! instead of Claude (or Steve) doing it by hand.
 //!

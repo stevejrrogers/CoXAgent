@@ -1,4 +1,4 @@
-// LOCKDOWN: CXA-MYP-B005 — duplicate request lines tolerate, never double-book.
+//! LOCKDOWN: CXA-MYP-B005 — duplicate request lines tolerate, never double-book.
 use coxagent_application::selection::validate_committed_bug_ids;
 use coxagent_domain::Priority;
 

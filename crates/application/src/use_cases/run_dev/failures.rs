@@ -1,4 +1,4 @@
-// Part of the run_dev module split by concern — see run_dev/mod.rs.
+//! Part of the run_dev module split by concern — see run_dev/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! How a failed attempt is recorded: counted against the ticket, journaled
 //! for the next try, or — when the fault is infrastructure — raised as an

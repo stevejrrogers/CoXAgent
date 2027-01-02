@@ -1,4 +1,4 @@
-// Part of the run_dev module split by concern — see run_dev/mod.rs.
+//! Part of the run_dev module split by concern — see run_dev/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! What a developer run is TOLD: the ticket brief, prior attempts, and the
 //! knowledge the rest of the team already wrote down.

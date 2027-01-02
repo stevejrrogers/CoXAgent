@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! Periodic health reviews the cycle triggers: architecture, docs, and the one-spec realignment pass.
 

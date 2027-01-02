@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! Scrum ceremonies the cycle runs between agent passes: the standing scrum
 //! topic, next-feature clarification, and the per-cycle activity record.

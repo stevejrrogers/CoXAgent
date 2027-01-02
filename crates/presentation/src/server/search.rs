@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! Global search (CXA-F275): `GET /api/search?q=<text>&pid=<project-id>?` —
 //! one query across the caller's tickets, wiki pages and chat threads, so an

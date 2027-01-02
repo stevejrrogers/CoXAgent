@@ -1,16 +1,16 @@
-// CXA-F229 tests — the structural-integrity audit surface:
-//
-//   * `GET /api/projects/:pid/store?op=audit`  — read-only findings +
-//     quarantine ledger, behind the exact auth layering the POST surface has.
-//   * `POST …/store?op=heal` — opt-in self-heal of dangling ticket-keyed map
-//     entries (audit-first-then-fix, through the port's guarded save path).
-//   * Write-back refusal: a mutation whose post-state fails the audit is
-//     refused and its payload quarantined (AC4), visible via the audit.
-//
-// Pure in-process verification (harness in `store_rpc_test_support`): requests
-// drive the real handler and the real `auth_mw` layering via
-// `tower::ServiceExt::oneshot`; the store is a real `JsonStateStore` over a
-// tempdir so the quarantine ledger is the real one.
+//! CXA-F229 tests — the structural-integrity audit surface:
+//!
+//!   * `GET /api/projects/:pid/store?op=audit`  — read-only findings +
+//!     quarantine ledger, behind the exact auth layering the POST surface has.
+//!   * `POST …/store?op=heal` — opt-in self-heal of dangling ticket-keyed map
+//!     entries (audit-first-then-fix, through the port's guarded save path).
+//!   * Write-back refusal: a mutation whose post-state fails the audit is
+//!     refused and its payload quarantined (AC4), visible via the audit.
+//!
+//! Pure in-process verification (harness in `store_rpc_test_support`): requests
+//! drive the real handler and the real `auth_mw` layering via
+//! `tower::ServiceExt::oneshot`; the store is a real `JsonStateStore` over a
+//! tempdir so the quarantine ledger is the real one.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![allow(clippy::wildcard_imports)]
 use super::*;

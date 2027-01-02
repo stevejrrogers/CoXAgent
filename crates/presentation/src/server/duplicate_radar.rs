@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! Cross-project duplicate proposal/ticket radar (CXA-F253): the HTTP adapter
 //! around the pure [`coxagent_application::use_cases::duplicate_radar`]

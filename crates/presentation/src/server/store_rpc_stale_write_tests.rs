@@ -1,19 +1,19 @@
-// CXA-F029 guard tests — `POST /api/projects/:pid/store`: the STALE-WRITE wire
-// contract (AC4).
-//
-// `op=version` hands the caller the store's current revision; `op=save` may
-// carry it back as `revision`. A save against an out-of-date revision answers
-// `409 {conflict}` and leaves newer state untouched; retrying against the
-// fresh revision commits with `200 {ok:true}`.
-//
-// The fixture is a pure in-memory store carrying SqlStateStore's revision
-// contract (CXA-F003): baseline revision 0, every guarded save bumps, a stale
-// `Some(rev)` conflicts. The BACKEND semantics are pinned against real
-// Postgres in `crates/infrastructure/tests/sql_store_contract.rs`; this file
-// pins the ENDPOINT wire contract — revision passthrough, Conflict→409
-// mapping, no clobber, converging retry — which is what the acceptance
-// criterion describes. (The hub's default JSON backend is documented
-// last-write-wins: `StateStorePort::save_expecting`'s default.)
+//! CXA-F029 guard tests — `POST /api/projects/:pid/store`: the STALE-WRITE wire
+//! contract (AC4).
+//!
+//! `op=version` hands the caller the store's current revision; `op=save` may
+//! carry it back as `revision`. A save against an out-of-date revision answers
+//! `409 {conflict}` and leaves newer state untouched; retrying against the
+//! fresh revision commits with `200 {ok:true}`.
+//!
+//! The fixture is a pure in-memory store carrying SqlStateStore's revision
+//! contract (CXA-F003): baseline revision 0, every guarded save bumps, a stale
+//! `Some(rev)` conflicts. The BACKEND semantics are pinned against real
+//! Postgres in `crates/infrastructure/tests/sql_store_contract.rs`; this file
+//! pins the ENDPOINT wire contract — revision passthrough, Conflict→409
+//! mapping, no clobber, converging retry — which is what the acceptance
+//! criterion describes. (The hub's default JSON backend is documented
+//! last-write-wins: `StateStorePort::save_expecting`'s default.)
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![allow(clippy::wildcard_imports)]
 use super::*;

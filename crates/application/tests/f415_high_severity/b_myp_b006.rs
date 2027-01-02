@@ -1,4 +1,4 @@
-// LOCKDOWN: CXA-MYP-B006 — vanished-commit accounting in the targeted burn.
+//! LOCKDOWN: CXA-MYP-B006 — vanished-commit accounting in the targeted burn.
 //! A committed bug id that no longer resolves to a ticket on the board
 //! (evicted/deleted) must not be counted as fixed; while ANY open named commit
 //! survives, `burn_exit` stays `StillBurning` and `burn_exit_why` says

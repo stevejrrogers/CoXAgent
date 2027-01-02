@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 //! Product-goal management and the goal-line outcome ledger read surface
 //! (CXA-F228): the PO declares goal lines, work binds to them at creation,
 //! and the outcomes endpoint aggregates which goals verified deliverables

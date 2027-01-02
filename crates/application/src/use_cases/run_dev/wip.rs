@@ -1,4 +1,4 @@
-// Part of the run_dev module split by concern — see run_dev/mod.rs.
+//! Part of the run_dev module split by concern — see run_dev/mod.rs.
 //! Slot-WIP checkpoint orchestration (CXA-F318).
 //!
 //! One seam, three callers: the dev run's release path (the ticket is known),

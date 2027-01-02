@@ -824,10 +824,11 @@ impl<S: StateStorePort, E: AgentEnginePort> RunDevUseCase<S, E> {
                         // One bounded repair pass for the NEW lint errors only.
                         // Naming the actual lints beats a bare count: the agent
                         // can fix them without hunting through the whole run.
-                        let detail = if report.sample.is_empty() {
+                        let sample = report.error_sample(12);
+                        let detail = if sample.is_empty() {
                             String::new()
                         } else {
-                            format!("\nCurrent errors include:\n{}", report.sample)
+                            format!("\nCurrent errors include:\n{sample}")
                         };
                         let fixup = format!(
                             "Your change introduced NEW `cargo clippy` errors (was {base}, now \
@@ -892,32 +893,27 @@ impl<S: StateStorePort, E: AgentEnginePort> RunDevUseCase<S, E> {
                         // those parks perfectly good fixes after three tries.
                         // MSRV 1.80 predates Option::is_none_or.
                         let tree = self.working_tree().await;
-                        let mine = after_report.as_ref().map_or(true, |r| {
-                            r.files.is_empty() || gates::lints_touch_changed_files(&tree, &r.files)
+                        let lint_files = after_report
+                            .as_ref()
+                            .map(crate::ports::outbound::LintReport::files)
+                            .unwrap_or_default();
+                        let mine = after_report.as_ref().map_or(true, |_| {
+                            lint_files.is_empty()
+                                || gates::lints_touch_changed_files(&tree, &lint_files)
                         });
                         if after > base && mine {
                             // Keep the files the lints named: the next attempt
                             // is told where to look, not just that it failed.
-                            let lint_files = after_report
-                                .as_ref()
-                                .map(|r| {
-                                    let mut f: Vec<String> = r
-                                        .files
-                                        .iter()
-                                        .filter(|f| !f.trim().is_empty())
-                                        .cloned()
-                                        .collect();
-                                    f.sort();
-                                    f.dedup();
-                                    f.truncate(5);
-                                    f
-                                })
-                                .unwrap_or_default();
+                            let mut lint_files = lint_files;
+                            lint_files.retain(|f| !f.trim().is_empty());
+                            lint_files.sort();
+                            lint_files.dedup();
+                            lint_files.truncate(5);
                             let sample = after_report
-                                .filter(|r| !r.sample.is_empty())
-                                .map_or_else(String::new, |r| {
-                                    format!("; e.g. {}", r.sample.lines().next().unwrap_or(""))
-                                });
+                                .as_ref()
+                                .map(|r| r.error_sample(1))
+                                .filter(|s| !s.is_empty())
+                                .map_or_else(String::new, |s| format!("; e.g. {s}"));
                             self.record_failure_at(
                                 &id,
                                 &format!("added clippy errors ({base} -> {after}{sample})"),
@@ -1706,8 +1702,7 @@ mod tests {
         ) -> Result<Option<crate::ports::outbound::LintReport>, PortError> {
             Ok(Some(crate::ports::outbound::LintReport {
                 errors: 5,
-                sample: String::new(),
-                files: Vec::new(),
+                ..crate::ports::outbound::LintReport::default()
             }))
         }
     }
