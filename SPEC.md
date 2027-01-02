@@ -110,7 +110,7 @@ Gates size/junk/js-scope; dọn version rewind (2.23→2.38, release_cut self-he
 
 ### Phase C — Un-park + ROI ⬜
 - **C1** (F-08): vòng đời parked — quá hạn ⇒ gom vào một phiên quyết của PO (giữ → rescue có ngân sách / bỏ → rejected có lý do).
-- **C2** (F-09) ✅ API 2026-12-24: `Ticket.resolved_at` (stamp tại merge-sync — điểm giao hàng duy nhất) + `flow_metrics()` thuần (delivered 7/14d, velocity, lead-time median, PR→verdict median, cost/delivered — None khi toàn unmetered, runway_days cho C119) + `GET /flow-metrics`. Còn ⬜: tile Overview thay scorecard headline (kèm e2e goldens).
+- **C2** (F-09) ✅ API 2026-12-24: `Ticket.resolved_at` (stamp tại merge-sync — điểm giao hàng duy nhất) + `flow_metrics()` thuần (delivered 7/14d, velocity, lead-time median, PR→verdict median, cost/delivered — None khi toàn unmetered, runway_days cho C119) + `GET /flow-metrics`. 🔶 2027-01-02: thêm **rework-pressure** (`open_prs`, `open_prs_needing_rework`, `open_prs_stuck`, `open_rework_rate`) — proxy DẪN đọc thẳng `pr_fix_attempts` live, đo áp lực review↔fix trên PR đang mở; đây là chỉ số chất-lượng-output mà kế hoạch kinh doanh gọi là sống-còn. Còn ⬜: (a) chỉ số LAGGING "merged without rework" all-time — chốt tại merge-sync (điểm giao duy nhất, nơi `resolved_at` stamp & `pr_fix_attempts` bị drop) đọc attempts==0; (b) tile Overview thay scorecard headline (kèm e2e goldens).
   **Hoàn thành khi:** backlog cox về < 10 parked; dashboard trả lời được "tuần này giao mấy ticket, mỗi cái bao nhiêu tiền" bằng một màn hình.
 
 ### Phase D — Lễ tân model nhúng ⬜ (F-10)
