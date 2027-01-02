@@ -79,6 +79,7 @@ Luật chỉ tồn tại khi có gate máy fail được — "agents tuân gate,
 | Không gitlink / rác runtime trong index | `repo_hygiene_gitlinks.rs` (✅ mở rộng 2026-12-22) |
 | Không function top-level trùng tên trong web/js | `web_global_scope_gate.rs` (✅ 2026-12-22) |
 | Diff khớp lời hứa (AC / nhãn SEC / ranh giới project) | Phase A bên dưới — chưa có, là việc kế |
+| SKILL.md đúng spec agentskills (name↔thư mục, desc ≤1024, chỉ known-keys, body ≤500) | `skill_spec_gate.rs` (✅ Phase H1) |
 
 ---
 
@@ -145,6 +146,16 @@ Mục tiêu: đội bảo mật và vận hành của một công ty lớn duy�
 - **G8 · Giấy tờ** ⬜ (người): SOC 2, DPA, pentest bên thứ ba. Chỉ làm khi có khách đòi.
 
 **Hoàn thành khi:** trả lời được một bảng câu hỏi bảo mật chuẩn (CAIQ Lite) mà mọi câu "có" đều trỏ tới một gate hoặc test.
+
+### Phase H — Skill & agent-contract hygiene 🔶 (học từ chuẩn mở agentskills + CLI-Anything, 2027-01-02)
+Luận đề: skills/prompt-contract là mặt DUY NHẤT trong repo có "luật" (SKILL.md phải đúng khuôn) mà §4 chưa có gate cưỡng chế — đúng chỗ hở. Chuẩn mở Agent Skills (agentskills.io) cho sẵn format; cái họ thiếu mà mình mạnh là gate. Ý lớn "chấm theo artifact, không tin exit code" của CLI-Anything thì mình ĐÃ có (F3 chạy `check:` thật + A1–A3 + `gate_feed` chỉ graded khi evidence tươi) — không làm lại.
+- **H1 · SKILL.md conformance gate** ✅ 2027-01-02: `crates/app/tests/skill_spec_gate.rs` thuần, quét `git ls-files .claude/skills/**/SKILL.md`, fail khi: `name` vắng / không khớp tên thư mục / không lowercase-hyphen / >64; `description` vắng/rỗng / >1024; frontmatter có key lạ ngoài tập {name, description, allowed-tools, metadata, compatibility, license}; có `version` top-level (spec để version dưới `metadata`); `allowed-tools` khai dạng YAML list thay vì string cách-space (interop-bug đã biết); body sau frontmatter >500 dòng. Không đổi khuôn sẵn có — 6 skill gitnexus xanh ngay; chỉ đóng băng bằng test như `size_ratchet.rs`. Mở rộng NF-06 sang skills.
+  **Hoàn thành khi:** commit 1 SKILL.md `name` lệch thư mục ⇒ test đỏ nêu đúng lý do; mọi skill hiện có xanh. — đạt.
+- **H2 · `allowed-tools` cưỡng chế runtime** ⬜: H1 đã chuẩn hoá cú pháp (advisory); bước kế cắm vào Skill-tool/subagent để thật sự scope quyền tool — khớp mạch an ninh "engine tự `git commit`". Chốt khi làm: mặc định đóng, skill phải tự khai mới mở.
+- **H3 · Audit skill ngoài (untrusted)** ⬜: skill tải ngoài repo = untrusted code + untrusted instruction (prompt-injection + script chạy với quyền tool). Chuẩn không có sandbox; mitigation được công nhận: nguồn tin cậy + đọc script trước khi cài. Ghi lesson vào prompt + luật "không cài skill ngoài mà chưa đọc bundled script".
+- **H4 · `skref` trong CI** ⬜ (chờ tiền đề @steve bật lại GitHub Actions): chạy validator chính chủ `skills-ref`/crate Rust `skref` như cổng cấu trúc thứ hai, độc lập parser của mình.
+
+**Hoàn thành khi (H tổng):** mọi SKILL.md qua gate trên mọi commit vào main; thêm skill sai khuôn bị chặn tại test, không phải runtime.
 
 ### Phase M — Thương mại (chạy đè từ khi A xong)
 M1 trang "CoXAgent tự build CoXAgent" lấy số từ C2 · M2 3–5 design partner (free 3 tháng đổi số liệu + quote) · M3 open-core split + Show HN/PH · M4 giá $49/seat hub.
