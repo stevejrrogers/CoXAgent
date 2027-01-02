@@ -810,13 +810,13 @@ mod flow_tests {
 
     #[test]
     fn rework_pressure_counts_only_open_prs_with_fix_pushes() {
-        let mut s = crate::state::ProjectState::default();
-        s.open_prs = vec![open_pr(10), open_pr(11), open_pr(12), open_pr(13)];
         // 10 landed clean (no record), 11 needed one fix, 12 is ping-ponging,
         // 99 is a stale record for an already-closed PR — must be ignored.
-        s.pr_fix_attempts.insert(11, 1);
-        s.pr_fix_attempts.insert(12, 3);
-        s.pr_fix_attempts.insert(99, 5);
+        let s = crate::state::ProjectState {
+            open_prs: vec![open_pr(10), open_pr(11), open_pr(12), open_pr(13)],
+            pr_fix_attempts: [(11, 1), (12, 3), (99, 5)].into_iter().collect(),
+            ..Default::default()
+        };
         let m = flow_metrics(&s, "2026-12-24T00:00:00Z");
         assert_eq!(m.open_prs, 4);
         assert_eq!(m.open_prs_needing_rework, 2); // 11 and 12, not 13, not stale 99
