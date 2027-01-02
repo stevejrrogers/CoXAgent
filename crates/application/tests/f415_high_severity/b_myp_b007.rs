@@ -1,4 +1,4 @@
-// LOCKDOWN: CXA-MYP-B007 — scope covers blockers AND backlog-preceding bugs.
+//! LOCKDOWN: CXA-MYP-B007 — scope covers blockers AND backlog-preceding bugs.
 use coxagent_application::selection::burn_down_scope;
 use coxagent_domain::{Complexity, Priority, Role, TechnicalDesign, Ticket, TicketId, TicketType};
 

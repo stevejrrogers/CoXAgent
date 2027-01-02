@@ -1,24 +1,24 @@
-// CXA-B130 tests — DELETE /api/projects/:pid must purge the project's
-// persisted state, not just deregister it.
-//
-// Pure in-process verification: requests drive the real handler behind the
-// real `auth_mw` layering from `serve_full`, answered via
-// `tower::ServiceExt::oneshot`. No hub process, no TCP port.
-//
-// The bug this locks down: the endpoint used to remove only the registry
-// entry, in-memory handle and (best-effort) disk dirs, while the project's
-// row in the shared `project_state` store survived. Recreating a project
-// whose derived id collided silently adopted the stale state (deleted
-// tickets/spend reappearing, and the onboarding "workspace already has
-// tickets" refusal answering 500 instead of a fresh workspace).
-//
-// Encoded acceptance criteria:
-// - AC1  a successful DELETE purges the stored state exactly once, BEFORE the
-//        registry deregistration, removes the workspace scaffolding from disk
-//        (awaited, not fire-and-forget), and deregisters the project.
-// - AC2  a FAILED purge never answers 200 and aborts before the registry
-//        removal and the disk cleanup — a 200 that leaves the stored row
-//        behind is exactly the resurrection bug.
+//! CXA-B130 tests — DELETE /api/projects/:pid must purge the project's
+//! persisted state, not just deregister it.
+//!
+//! Pure in-process verification: requests drive the real handler behind the
+//! real `auth_mw` layering from `serve_full`, answered via
+//! `tower::ServiceExt::oneshot`. No hub process, no TCP port.
+//!
+//! The bug this locks down: the endpoint used to remove only the registry
+//! entry, in-memory handle and (best-effort) disk dirs, while the project's
+//! row in the shared `project_state` store survived. Recreating a project
+//! whose derived id collided silently adopted the stale state (deleted
+//! tickets/spend reappearing, and the onboarding "workspace already has
+//! tickets" refusal answering 500 instead of a fresh workspace).
+//!
+//! Encoded acceptance criteria:
+//! - AC1  a successful DELETE purges the stored state exactly once, BEFORE the
+//!   registry deregistration, removes the workspace scaffolding from disk
+//!   (awaited, not fire-and-forget), and deregisters the project.
+//! - AC2  a FAILED purge never answers 200 and aborts before the registry
+//!   removal and the disk cleanup — a 200 that leaves the stored row
+//!   behind is exactly the resurrection bug.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![allow(clippy::wildcard_imports)]
 use super::*;

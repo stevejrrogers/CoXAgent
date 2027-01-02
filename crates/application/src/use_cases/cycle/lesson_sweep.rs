@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! CXA-F306 lesson efficacy loop, cycle side: the matching step that feeds
 //! the ledger (AC1/AC4/AC5) and the daily forcing sweep that turns repeating

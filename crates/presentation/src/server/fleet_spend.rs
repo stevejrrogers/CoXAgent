@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! The fleet spend cockpit (CXA-F278): hub-level cross-project cost
 //! aggregation with per-project cap headroom and an OPTIONAL hub-level daily

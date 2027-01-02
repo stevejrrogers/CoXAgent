@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! The discussion thread: comments, reactions, attachment analysis.
 

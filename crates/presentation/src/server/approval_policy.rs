@@ -1,4 +1,4 @@
-// Part of the server module split by concern — see server/mod.rs.
+//! Part of the server module split by concern — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! The adaptive-approval policy surface (CXA-F303): the operator reads what
 //! the gate learned, forces a shape back to always-ask, and releases that

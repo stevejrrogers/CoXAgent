@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 //! Live reproduction for the human verify gate (CXA-F243): resolve where a
 //! reviewer can open the fix RUNNING, so the verify decision rests on the
 //! app itself rather than static evidence alone.

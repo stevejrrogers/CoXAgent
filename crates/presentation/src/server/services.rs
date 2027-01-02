@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! CXA-F420b — the Add-repo wizard's HTTP surface (spec §3–§4).
 //!

@@ -1,5 +1,5 @@
-// Split from cycle/mod.rs — the full-cycle integration tests (deploy,
-// rollback, health gate, budget warnings, impediment digest, auto-merge).
+//! Split from cycle/mod.rs — the full-cycle integration tests (deploy,
+//! rollback, health gate, budget warnings, impediment digest, auto-merge).
 #![allow(clippy::wildcard_imports)]
 use super::*;
 use crate::ports::outbound::{AgentOutcome, AgentRequest};

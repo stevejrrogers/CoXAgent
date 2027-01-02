@@ -1,4 +1,4 @@
-// LOCKDOWN: CXA-MYP-B002 — admission rejects ids that are not real tickets.
+//! LOCKDOWN: CXA-MYP-B002 — admission rejects ids that are not real tickets.
 use coxagent_application::selection::validate_committed_bug_ids;
 use coxagent_domain::Priority;
 

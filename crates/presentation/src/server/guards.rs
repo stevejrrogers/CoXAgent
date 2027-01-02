@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! Request-admission helpers: resolve who is calling and whether they are
 //! allowed to reach a given surface. Used by nearly every domain file.

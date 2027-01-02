@@ -1,4 +1,4 @@
-// Part of the `state` module split by bounded context — see state/mod.rs.
+//! Part of the `state` module split by bounded context — see state/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! Per-ticket engine & model provenance (CXA-F257): which engine and model
 //! ACTUALLY executed each agent step on a ticket — post-failover, post-

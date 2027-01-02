@@ -1,28 +1,28 @@
-// CXA-F031 tests — `POST /api/projects/:pid/store`, the REST state-store
-// endpoint a fronted runner uses instead of direct Postgres/Redis: the P5a
-// auth-enforcement contract.
-//
-// Pure in-process verification (harness in `store_rpc_test_support`): requests
-// drive the real handler — and, where a criterion names the deployed route,
-// the real `auth_mw` layering from `serve_full` — mounted on a one-route
-// `Router`, answered via `tower::ServiceExt::oneshot`. No hub process, no
-// host harness, no TCP port.
-//
-// Encoded acceptance criteria (CXA-F031):
-// - AC1  auth enabled (`app.auth` is Some) and no Authorization header: every
-//        operation type answers 401 Unauthorized with the body "sign in first".
-// - AC2  auth enabled and an invalid/expired bearer (`resolve_principal` ->
-//        None): 401 Unauthorized, and no store operation executes or mutates
-//        state.
-// - AC3  auth enabled and a valid principal token: every operation (load,
-//        version, save, claim_ticket, acquire_leader, claim_stage,
-//        release_stage, heartbeat, workers, set_desired, get_desired,
-//        acquire_operator) succeeds exactly as it did before auth was added.
-// - AC4  open mode (`app.auth` is None): unauthenticated requests are accepted
-//        for every operation — open modes stay open, behaviour unchanged.
-// - AC5  enforcement sits after project resolution but before op dispatch: an
-//        unauthorized project id still answers not_found rather than leaking
-//        whether the store op would run, and nothing is dispatched.
+//! CXA-F031 tests — `POST /api/projects/:pid/store`, the REST state-store
+//! endpoint a fronted runner uses instead of direct Postgres/Redis: the P5a
+//! auth-enforcement contract.
+//!
+//! Pure in-process verification (harness in `store_rpc_test_support`): requests
+//! drive the real handler — and, where a criterion names the deployed route,
+//! the real `auth_mw` layering from `serve_full` — mounted on a one-route
+//! `Router`, answered via `tower::ServiceExt::oneshot`. No hub process, no
+//! host harness, no TCP port.
+//!
+//! Encoded acceptance criteria (CXA-F031):
+//! - AC1  auth enabled (`app.auth` is Some) and no Authorization header: every
+//!   operation type answers 401 Unauthorized with the body "sign in first".
+//! - AC2  auth enabled and an invalid/expired bearer (`resolve_principal` ->
+//!   None): 401 Unauthorized, and no store operation executes or mutates
+//!   state.
+//! - AC3  auth enabled and a valid principal token: every operation (load,
+//!   version, save, claim_ticket, acquire_leader, claim_stage,
+//!   release_stage, heartbeat, workers, set_desired, get_desired,
+//!   acquire_operator) succeeds exactly as it did before auth was added.
+//! - AC4  open mode (`app.auth` is None): unauthenticated requests are accepted
+//!   for every operation — open modes stay open, behaviour unchanged.
+//! - AC5  enforcement sits after project resolution but before op dispatch: an
+//!   unauthorized project id still answers not_found rather than leaking
+//!   whether the store op would run, and nothing is dispatched.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![allow(clippy::wildcard_imports)]
 use super::*;

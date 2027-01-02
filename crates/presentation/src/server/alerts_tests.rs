@@ -1,16 +1,16 @@
-// CXA-F235 tests — the outbound alert delivery-history surface:
-//
-//   * `GET /api/projects/:pid/alerts` — newest-first entries with the derived
-//     `retrying` flag (a pending entry with failed attempts reads as "failed,
-//     retrying", not a first send in flight).
-//   * `POST /api/projects/:pid/alerts/:id/replay` — requeues only a dead
-//     alert; pending/delivered/unknown ids are refused with 404, a
-//     non-numeric id with 400.
-//
-// Pure in-process verification (harness in `store_rpc_test_support`): requests
-// drive the real handlers via `tower::ServiceExt::oneshot`; the spool is a
-// real `MemoryOutboxStore` (the same port the dashboard binds), so no hub
-// process, no TCP port.
+//! CXA-F235 tests — the outbound alert delivery-history surface:
+//!
+//!   * `GET /api/projects/:pid/alerts` — newest-first entries with the derived
+//!     `retrying` flag (a pending entry with failed attempts reads as "failed,
+//!     retrying", not a first send in flight).
+//!   * `POST /api/projects/:pid/alerts/:id/replay` — requeues only a dead
+//!     alert; pending/delivered/unknown ids are refused with 404, a
+//!     non-numeric id with 400.
+//!
+//! Pure in-process verification (harness in `store_rpc_test_support`): requests
+//! drive the real handlers via `tower::ServiceExt::oneshot`; the spool is a
+//! real `MemoryOutboxStore` (the same port the dashboard binds), so no hub
+//! process, no TCP port.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![allow(clippy::wildcard_imports)]
 use super::*;

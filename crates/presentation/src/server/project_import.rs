@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! Brownfield import admission for `POST /api/projects`: which filesystem
 //! paths may be adopted as a project's codebase. Both guards here refuse

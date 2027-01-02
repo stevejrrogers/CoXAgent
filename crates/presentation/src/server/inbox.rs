@@ -1,4 +1,4 @@
-// Part of the server module split by concern — see server/mod.rs.
+//! Part of the server module split by concern — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! The hybrid-team inbox: everything waiting on the signed-in PERSON —
 //! tickets pending their approval, evidence awaiting their verification,

@@ -1,4 +1,4 @@
-// Part of the use_cases split by bounded context — see mod.rs.
+//! Part of the use_cases split by bounded context — see mod.rs.
 //! Atomic release-candidate assembly from verified work (CXA-F231).
 //!
 //! One pure decision step between "collect raw commit subjects" and

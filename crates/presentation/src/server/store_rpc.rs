@@ -1,6 +1,6 @@
-// Server half of RestStateStore: one endpoint that dispatches every
-// StateStorePort operation sent by a REST-fronted runner onto this hub's own
-// store adapter (Postgres+Redis or JSON). Keeps atomicity on the control plane.
+//! Server half of RestStateStore: one endpoint that dispatches every
+//! StateStorePort operation sent by a REST-fronted runner onto this hub's own
+//! store adapter (Postgres+Redis or JSON). Keeps atomicity on the control plane.
 #![allow(clippy::wildcard_imports)]
 
 use crate::ProjectHandle;

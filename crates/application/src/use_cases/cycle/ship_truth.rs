@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 //! Ship-truth sweep: "shipped" must mean "on main".
 //!
 //! The ticket lifecycle (DEV→TEST→DOCS) and the PR merge lane are separate;

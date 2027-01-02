@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! How the cycle wires its agent use cases: one builder per role, each
 //! handing the sub-use-case the same ports, worker identity and context.

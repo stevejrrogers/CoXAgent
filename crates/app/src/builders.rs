@@ -1,4 +1,4 @@
-// Part of the composition root split by concern — see lib.rs.
+//! Part of the composition root split by concern — see lib.rs.
 #![allow(clippy::wildcard_imports)]
 //! Wiring: everything that turns config into live adapters — stores, auth,
 //! engines, storage, MCP access. Config loading/self-heal lives in

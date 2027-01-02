@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 //! Outbound alert delivery history (CXA-F235): what the runner spooled to the
 //! webhook, what got acknowledged, what is retrying, what died — plus the
 //! one-click replay that requeues a dead alert for immediate delivery.

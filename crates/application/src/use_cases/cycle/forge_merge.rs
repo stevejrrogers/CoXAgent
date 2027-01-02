@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 //! Merging: forge hygiene, PR rescue, merged-tree verification, forced merges.
 
 use super::{diff_has_conflict_markers, RunCycleUseCase};

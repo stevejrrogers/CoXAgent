@@ -1,4 +1,4 @@
-// Part of the server module split by concern — see server/mod.rs.
+//! Part of the server module split by concern — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! Hub-level persisted documents: the system chat, workspace settings,
 //! spaces, and meetings — each a JSON doc with a small lock-guarded handle —

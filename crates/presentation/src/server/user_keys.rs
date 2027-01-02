@@ -1,4 +1,4 @@
-// Part of the server module split by concern — see server/mod.rs.
+//! Part of the server module split by concern — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! Per-user LLM keys (BYOK, CXA-F410): a signed-in user can voluntarily add
 //! their own OpenAI-compatible provider key so their work stops competing for

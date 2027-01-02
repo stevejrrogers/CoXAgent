@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 //! PO daily pass: the Product Owner earns its keep once a day.
 //!
 //! Everything else the PO does is event-driven (goal gate, priorities,

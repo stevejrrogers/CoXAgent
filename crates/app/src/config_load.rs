@@ -1,4 +1,4 @@
-// Part of the composition root split by concern — see lib.rs.
+//! Part of the composition root split by concern — see lib.rs.
 #![allow(clippy::wildcard_imports)]
 //! Loading `coxagent.json`: read it once, parse it, validate the values that
 //! must be right before anything runs, and self-heal the ones that can be.

@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 mod audits;
 mod backlog;
 mod ceremonies;
-mod debt_sweep;
+pub mod debt_sweep;
 mod escalation;
 mod hygiene;
 mod po_daily;

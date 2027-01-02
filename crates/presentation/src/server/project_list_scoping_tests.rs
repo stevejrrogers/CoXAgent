@@ -1,27 +1,27 @@
-// CXA-B141 tests — GET /api/projects is enumerated PER CALLER.
-//
-// Pure in-process verification (harness in `store_rpc_test_support`): requests
-// drive the real `list_projects` handler behind the real `auth_mw` layering
-// from `serve_full`, answered via `tower::ServiceExt::oneshot`. No hub
-// process, no TCP port.
-//
-// The bug: the bare list endpoint returned the WHOLE registry to any
-// signed-in account — a viewer (or any non-member) could enumerate every
-// tenant's project ids, names and ticket counts, projects the same account's
-// per-project reads 403 on ("not a member of this project"). The list must
-// apply the SAME membership rule `auth_mw` enforces per project.
-//
-// Encoded acceptance criteria (CXA-B141):
-// - AC1  a signed-in viewer with no memberships gets an EMPTY registry (200),
-//        never another team's ids/names/counts.
-// - AC2  a member-tier account sees exactly the projects it is assigned to.
-// - AC3  a manage-tier lead who is not a member of a project does not see it
-//        either — the list cannot name what the per-project gate would 403.
-// - AC4  Super/Admin see the full registry (their per-project reads bypass).
-// - AC5  broken registrations obey the same rule (id + config path + reason
-//        are not other teams' business).
-// - AC6  open mode (no auth configured) still lists everything — the local
-//        single-operator behaviour the dashboard depends on.
+//! CXA-B141 tests — GET /api/projects is enumerated PER CALLER.
+//!
+//! Pure in-process verification (harness in `store_rpc_test_support`): requests
+//! drive the real `list_projects` handler behind the real `auth_mw` layering
+//! from `serve_full`, answered via `tower::ServiceExt::oneshot`. No hub
+//! process, no TCP port.
+//!
+//! The bug: the bare list endpoint returned the WHOLE registry to any
+//! signed-in account — a viewer (or any non-member) could enumerate every
+//! tenant's project ids, names and ticket counts, projects the same account's
+//! per-project reads 403 on ("not a member of this project"). The list must
+//! apply the SAME membership rule `auth_mw` enforces per project.
+//!
+//! Encoded acceptance criteria (CXA-B141):
+//! - AC1  a signed-in viewer with no memberships gets an EMPTY registry (200),
+//!   never another team's ids/names/counts.
+//! - AC2  a member-tier account sees exactly the projects it is assigned to.
+//! - AC3  a manage-tier lead who is not a member of a project does not see it
+//!   either — the list cannot name what the per-project gate would 403.
+//! - AC4  Super/Admin see the full registry (their per-project reads bypass).
+//! - AC5  broken registrations obey the same rule (id + config path + reason
+//!   are not other teams' business).
+//! - AC6  open mode (no auth configured) still lists everything — the local
+//!   single-operator behaviour the dashboard depends on.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![allow(clippy::wildcard_imports)]
 use super::*;

@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 //! Dependency-health scan surface (CXA-B111): the HTTP door to the shipped
 //! scanner. Until this route existed, `deps_scan` (and the CXA-B099 dedupe
 //! fix inside it) had no production caller — no use case, endpoint or job

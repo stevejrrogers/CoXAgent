@@ -1,11 +1,11 @@
-// CXA-F243 tests — the live reproduction URL for the human verify gate: the
-// contract body, the honest `none` folds, and the P5a auth posture.
-//
-// Pure in-process verification (harness in `store_rpc_test_support`):
-// requests drive the real handler, answered via `tower::ServiceExt::oneshot`.
-// No hub process, no TCP port. The handler alone is exercised (no `auth_mw`
-// layer) so the IN-HANDLER gate is what stands — the same seam the store
-// guard tests pin.
+//! CXA-F243 tests — the live reproduction URL for the human verify gate: the
+//! contract body, the honest `none` folds, and the P5a auth posture.
+//!
+//! Pure in-process verification (harness in `store_rpc_test_support`):
+//! requests drive the real handler, answered via `tower::ServiceExt::oneshot`.
+//! No hub process, no TCP port. The handler alone is exercised (no `auth_mw`
+//! layer) so the IN-HANDLER gate is what stands — the same seam the store
+//! guard tests pin.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![allow(clippy::wildcard_imports)]
 use super::*;

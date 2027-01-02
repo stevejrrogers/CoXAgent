@@ -1,4 +1,4 @@
-// LOCKDOWN: CXA-MYP-B003 — only open/in-progress bugs join the commit set.
+//! LOCKDOWN: CXA-MYP-B003 — only open/in-progress bugs join the commit set.
 use coxagent_application::selection::validate_committed_bug_ids;
 use coxagent_domain::Priority;
 

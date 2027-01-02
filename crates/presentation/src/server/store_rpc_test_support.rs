@@ -1,8 +1,8 @@
-// Shared in-process harness for the `/store` guard-test files: a stub auth
-// store, a call-counting state store, and the deployed / bare-handler router
-// shapes. Pure — no hub process, no host harness, no TCP port; requests are
-// answered via `tower::ServiceExt::oneshot`, the same style as
-// `cors_rate_limit_tests`.
+//! Shared in-process harness for the `/store` guard-test files: a stub auth
+//! store, a call-counting state store, and the deployed / bare-handler router
+//! shapes. Pure — no hub process, no host harness, no TCP port; requests are
+//! answered via `tower::ServiceExt::oneshot`, the same style as
+//! `cors_rate_limit_tests`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![allow(clippy::wildcard_imports)]
 

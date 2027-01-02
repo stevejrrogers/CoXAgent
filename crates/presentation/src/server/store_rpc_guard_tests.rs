@@ -1,22 +1,22 @@
-// CXA-F029 guard tests — `POST /api/projects/:pid/store`, the REST state-store
-// endpoint a fronted runner uses instead of direct Postgres/Redis: AUTH.
-//
-// Pure in-process verification (harness in `store_rpc_test_support`): requests
-// drive the real handler (and, where noted, the real `auth_mw` layering from
-// `serve_full`) mounted on a one-route `Router`, answered via
-// `tower::ServiceExt::oneshot` — the same style as `cors_rate_limit_tests`.
-//
-// Encoded acceptance criteria (CXA-F029):
-// - AC1  auth configured: every op answers 401 with a sign-in prompt when no
-//        valid principal/session/bearer is presented, and never mutates state.
-// - AC2  auth configured: an invalid/expired bearer, or a session whose user
-//        is not a member of :pid (even though authenticated globally), is
-//        rejected instead of being forwarded to the store adapter.
-// - AC3  auth NOT configured (open mode): every op keeps working with no
-//        principal, exactly as before.
-//
-// The stale-write (revision / 409) contract lives in
-// `store_rpc_stale_write_tests.rs`.
+//! CXA-F029 guard tests — `POST /api/projects/:pid/store`, the REST state-store
+//! endpoint a fronted runner uses instead of direct Postgres/Redis: AUTH.
+//!
+//! Pure in-process verification (harness in `store_rpc_test_support`): requests
+//! drive the real handler (and, where noted, the real `auth_mw` layering from
+//! `serve_full`) mounted on a one-route `Router`, answered via
+//! `tower::ServiceExt::oneshot` — the same style as `cors_rate_limit_tests`.
+//!
+//! Encoded acceptance criteria (CXA-F029):
+//! - AC1  auth configured: every op answers 401 with a sign-in prompt when no
+//!   valid principal/session/bearer is presented, and never mutates state.
+//! - AC2  auth configured: an invalid/expired bearer, or a session whose user
+//!   is not a member of :pid (even though authenticated globally), is
+//!   rejected instead of being forwarded to the store adapter.
+//! - AC3  auth NOT configured (open mode): every op keeps working with no
+//!   principal, exactly as before.
+//!
+//! The stale-write (revision / 409) contract lives in
+//! `store_rpc_stale_write_tests.rs`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![allow(clippy::wildcard_imports)]
 use super::*;

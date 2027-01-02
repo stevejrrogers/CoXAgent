@@ -1,4 +1,4 @@
-// Part of the composition root split by concern — see lib.rs.
+//! Part of the composition root split by concern — see lib.rs.
 #![allow(clippy::wildcard_imports)]
 //! Picking the host port a NEW project publishes, and writing it into that
 //! project's `coxagent.json`.

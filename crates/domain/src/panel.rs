@@ -1,17 +1,17 @@
-// The panel registry (CXA-B186b) — pure domain types for the hub's
-// dashboard panels, enforced by construction.
-//
-// A [`Panel`] is a value description of one dashboard panel: where it sits
-// ([`PanelLayoutSlot`]), in what order it renders, and who may see it — all
-// as plain data. The registry accepts a panel list only through
-// [`PanelRegistry::try_new`], which rejects duplicate ids outright, so a
-// registry that exists is one whose ids are unique, whose slots are known,
-// and whose ordering is already deterministic (slot rank, then declared
-// order). There is deliberately no `Default`/`new` that can silently accept
-// a broken list.
-//
-// No IO, no framework imports: this file is pure domain, per the CXA-B186a
-// guardrail.
+//! The panel registry (CXA-B186b) — pure domain types for the hub's
+//! dashboard panels, enforced by construction.
+//!
+//! A [`Panel`] is a value description of one dashboard panel: where it sits
+//! ([`PanelLayoutSlot`]), in what order it renders, and who may see it — all
+//! as plain data. The registry accepts a panel list only through
+//! [`PanelRegistry::try_new`], which rejects duplicate ids outright, so a
+//! registry that exists is one whose ids are unique, whose slots are known,
+//! and whose ordering is already deterministic (slot rank, then declared
+//! order). There is deliberately no `Default`/`new` that can silently accept
+//! a broken list.
+//!
+//! No IO, no framework imports: this file is pure domain, per the CXA-B186a
+//! guardrail.
 
 use crate::kinds::Role;
 use std::fmt;

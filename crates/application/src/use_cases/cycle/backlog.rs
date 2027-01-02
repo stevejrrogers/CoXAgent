@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! Backlog hygiene: dedup, team-note promotion, and the periodic tech-debt sweep.
 

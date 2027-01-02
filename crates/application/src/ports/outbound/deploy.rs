@@ -42,11 +42,40 @@ pub struct DeployReport {
 pub struct LintReport {
     /// Number of lint errors in the workspace.
     pub errors: u64,
-    /// Up to a few of the raw error lines (may be empty when unsupported).
-    pub sample: String,
-    /// Repo-relative paths named by the errors, in report order. Empty when the
-    /// linter's output carries no locations.
-    pub files: Vec<String>,
+    /// Number of lint warnings (as opposed to errors) in the run. Zero when
+    /// the adapter does not distinguish warnings from errors.
+    pub warnings: u64,
+    /// Raw linter output, kept for diagnostics. Empty when the adapter only
+    /// retains structured fields.
+    pub raw: String,
+}
+
+impl LintReport {
+    /// Repo-relative files named by `--> ` locations in the captured output,
+    /// in report order. Empty when the adapter did not retain raw output.
+    #[must_use]
+    pub fn files(&self) -> Vec<String> {
+        self.raw
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("--> "))
+            .filter_map(|loc| loc.split(':').next())
+            .map(str::trim)
+            .filter(|path| !path.is_empty())
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// A bounded sample of the error lines for a repair prompt.
+    #[must_use]
+    pub fn error_sample(&self, cap: usize) -> String {
+        self.raw
+            .lines()
+            .map(str::trim)
+            .filter(|line| line.starts_with("error"))
+            .take(cap)
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
 }
 
 /// Result of verifying that the code still compiles for a platform this host

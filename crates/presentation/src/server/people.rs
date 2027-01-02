@@ -1,4 +1,4 @@
-// Part of the server module split by concern — see server/mod.rs.
+//! Part of the server module split by concern — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! People: user accounts, tokens, project members, profiles/avatars, live
 //! sessions and the people analytics the Manage tab shows.

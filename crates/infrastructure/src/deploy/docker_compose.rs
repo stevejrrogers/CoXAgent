@@ -983,19 +983,15 @@ impl DeployPort for DockerComposeDeploy {
             String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr)
         );
-        let (errors, files) = parse_clippy(&text);
-        // A dozen error lines is plenty for a repair prompt; the agent can run
-        // clippy itself for the rest.
-        let sample = errors
-            .iter()
-            .take(12)
-            .map(String::as_str)
-            .collect::<Vec<_>>()
-            .join("\n");
+        let (errors, _files) = parse_clippy(&text);
+        let warnings = text
+            .lines()
+            .filter(|line| line.trim_start().starts_with("warning:"))
+            .count() as u64;
         Ok(Some(coxagent_application::ports::outbound::LintReport {
             errors: errors.len() as u64,
-            sample,
-            files,
+            warnings,
+            raw: text,
         }))
     }
 

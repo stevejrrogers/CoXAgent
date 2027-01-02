@@ -1,4 +1,4 @@
-// Split from server/mod.rs — the PR-preview lifecycle tests.
+//! Split from server/mod.rs — the PR-preview lifecycle tests.
 #![allow(clippy::wildcard_imports)]
 use super::*;
 use coxagent_application::config::BudgetCaps;

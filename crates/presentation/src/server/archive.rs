@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! The archive read-back (CXA-F274): serve cold-store tickets to the board UI
 //! and back the detail endpoint's hot-miss fallback, so eviction (F273) never

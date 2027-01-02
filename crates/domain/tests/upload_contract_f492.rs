@@ -1,3 +1,9 @@
+//! Module documentation for `crates/domain/tests/upload_contract_f492.rs`.
+//!
+//! This file is part of the CXA-C049 documentation ratchet: every
+//! source file carries an inner-doc header so the debt sweep can
+//! distinguish documented modules from orphaned ones.
+
 #![allow(clippy::expect_used)] // tests: panic on impossible fixture errors
 //! CXA-F492 [1/3] — contract test for the pure upload write-path core.
 //! Mirror of the terminal_state contract style (CXA-B252): std-only, pure,

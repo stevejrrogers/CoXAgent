@@ -1,22 +1,22 @@
-// CXA-F069 tests — public share-link status pages: the admin mint/list/revoke
-// surface and the unauthenticated `/s/:token` page contract.
-//
-// Pure in-process verification (harness in `store_rpc_test_support`): requests
-// drive the real handlers behind the real `auth_mw` layering from `serve_full`,
-// answered via `tower::ServiceExt::oneshot`. No hub process, no TCP port.
-//
-// Encoded acceptance criteria (CXA-F069):
-// - AC1  an admin mints an unguessable token, the URL renders for an
-//        UNAUTHENTICATED caller, and revoking makes the same URL 404 on the
-//        very next fetch.
-// - AC2  the page shows only safe aggregates: project identity plus counts,
-//        ids and sanitized summaries — never spend, design estimates, audit
-//        content, transcripts, or the token itself in the HTML source.
-// - AC3  management is admin-gated: a member-tier project member is refused
-//        by the handler gate; a manage-tier NON-member is refused earlier by
-//        the per-project membership gate.
-// - AC4  unknown tokens, revoked tokens and unknown project ids answer 404
-//        without distinguishing between them.
+//! CXA-F069 tests — public share-link status pages: the admin mint/list/revoke
+//! surface and the unauthenticated `/s/:token` page contract.
+//!
+//! Pure in-process verification (harness in `store_rpc_test_support`): requests
+//! drive the real handlers behind the real `auth_mw` layering from `serve_full`,
+//! answered via `tower::ServiceExt::oneshot`. No hub process, no TCP port.
+//!
+//! Encoded acceptance criteria (CXA-F069):
+//! - AC1  an admin mints an unguessable token, the URL renders for an
+//!   UNAUTHENTICATED caller, and revoking makes the same URL 404 on the
+//!   very next fetch.
+//! - AC2  the page shows only safe aggregates: project identity plus counts,
+//!   ids and sanitized summaries — never spend, design estimates, audit
+//!   content, transcripts, or the token itself in the HTML source.
+//! - AC3  management is admin-gated: a member-tier project member is refused
+//!   by the handler gate; a manage-tier NON-member is refused earlier by
+//!   the per-project membership gate.
+//! - AC4  unknown tokens, revoked tokens and unknown project ids answer 404
+//!   without distinguishing between them.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![allow(clippy::wildcard_imports)]
 use super::*;

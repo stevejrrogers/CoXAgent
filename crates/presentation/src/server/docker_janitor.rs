@@ -1,5 +1,5 @@
-// One logical module split across files for merge-conflict surface, not an API
-// boundary — see server/mod.rs.
+//! One logical module split across files for merge-conflict surface, not an API
+//! boundary — see server/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! The docker janitor: the hourly host sweep that keeps agent deploy residue
 //! from silting the machine (CXA-B143). Decisions live in the shared policy

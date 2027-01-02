@@ -1,3 +1,9 @@
+//! Module documentation for `crates/application/tests/ticket_split_cxa_f488_tdd.rs`.
+//!
+//! This file is part of the CXA-C049 documentation ratchet: every
+//! source file carries an inner-doc header so the debt sweep can
+//! distinguish documented modules from orphaned ones.
+
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 // TDD tests for CXA-F488 — Split CXA-F469 into one minimal demoable slice plus
 // follow-up stories.

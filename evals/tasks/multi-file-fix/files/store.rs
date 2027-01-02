@@ -1,3 +1,8 @@
+//! Eval fixture: the storage half of the multi-file repair task.
+//!
+//! The behavioural contract lives on `Store::get`; keep this module free of
+//! the binary-crate wiring so the bug stays isolated to the expiry boundary.
+
 /// Key-value store contract: `get` returns the value ONLY if it has not
 /// expired at `now` (expiry timestamps are exclusive: an entry whose
 /// `expires_at == now` is already dead).

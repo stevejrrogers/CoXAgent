@@ -1,4 +1,4 @@
-// Part of the server module split by concern — see server/mod.rs.
+//! Part of the server module split by concern — see server/mod.rs.
 //! CXA-B287a / CXA-B323 — the HTTP WIRE-SURFACE REGISTRY: an explicit
 //! inventory of every serde-derived request/response DTO that crosses the
 //! hub's JSON wire, with the adapter file that owns it.

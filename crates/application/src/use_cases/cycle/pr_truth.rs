@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 //! PR-truth sweep: a rescue PR whose target is gone rescues nothing.
 //!
 //! The feedback lane opens "fix: unblock PR #N" branches; when #N is later

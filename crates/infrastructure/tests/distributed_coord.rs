@@ -1,3 +1,9 @@
+//! Module documentation for `crates/infrastructure/tests/distributed_coord.rs`.
+//!
+//! This file is part of the CXA-C049 documentation ratchet: every
+//! source file carries an inner-doc header so the debt sweep can
+//! distinguish documented modules from orphaned ones.
+
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::map_unwrap_or)]
 //! Live integration test for the distributed coordination path: Postgres for
 //! durable state + transactional ticket claims, Redis for leader/stage leases.

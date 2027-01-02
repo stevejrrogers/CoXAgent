@@ -1,8 +1,8 @@
-// Split from server/mod.rs — CORS allowlist + auth rate-limit wiring tests
-// (COX-C016). Exercises the actual `cors_layer`/`rate_limit_mw`/`RateLimiter`
-// used by `serve_full`'s `Router::new()` chain, mounted on a representative
-// router (spinning up the full hub `Router` needs a fully-wired `AppState`,
-// which is out of scope for a middleware-wiring test).
+//! Split from server/mod.rs — CORS allowlist + auth rate-limit wiring tests
+//! (COX-C016). Exercises the actual `cors_layer`/`rate_limit_mw`/`RateLimiter`
+//! used by `serve_full`'s `Router::new()` chain, mounted on a representative
+//! router (spinning up the full hub `Router` needs a fully-wired `AppState`,
+//! which is out of scope for a middleware-wiring test).
 #![allow(clippy::wildcard_imports)]
 use super::*;
 use axum::body::Body;

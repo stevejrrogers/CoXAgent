@@ -1,4 +1,4 @@
-// Part of the cycle module split by concern — see cycle/mod.rs.
+//! Part of the cycle module split by concern — see cycle/mod.rs.
 #![allow(clippy::wildcard_imports)]
 //! Queue recovery and ops monitoring: unsticking a drained queue, the clean-base gate, and the deployed-app watchdog.
 
