@@ -11,6 +11,7 @@ pub mod auth;
 pub mod backlog_hygiene;
 pub mod backlog_import;
 pub mod backlog_scoping;
+pub mod best_of_n;
 pub mod bootstrap_lessons;
 pub mod brief_screening;
 pub mod codegraph;
