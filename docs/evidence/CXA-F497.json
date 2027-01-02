@@ -1,0 +1,373 @@
+{
+  "ticket": "CXA-F497",
+  "attempt": "rc-ee48ad73-2027-01-02",
+  "recorded_at": "2027-01-02T03:15:00Z",
+  "verdict": "no-go",
+  "summary": "REST store auth and both Playwright suites passed on candidate ee48ad73, but full-workspace verification hung in the telemetry OTLP test and could not produce a completed suite, and default local startup could not be proven via the embedded web path (web assets missing in the bootstrap probe). Two sprint bugs filed. Any unrun or red gate makes the candidate no-go.",
+  "candidate": {
+    "git_sha": "ee48ad737334f6fe4ce500f85dba9c4c9d2c47f8",
+    "cargo_version": "2.38.0",
+    "binary_sha256": "b8264dfef7716b7cdc7ec2fee81b71c640cb5e268e09451a32c43ae80bb9a634",
+    "binary_path": "target/debug/coxagent",
+    "binary_size_bytes": 197675160,
+    "fixture_sha256": "0929406d60cd5c24175c34c95b400d42d4fdae41156eea75239432768ffaeea3",
+    "fixture_hash_inputs": [
+      "e2e/fixtures/**",
+      "e2e/run-server.sh",
+      "e2e/run-server-auth.sh",
+      "e2e/fixture-guard.sh",
+      "e2e/playwright.config.ts",
+      "e2e/playwright.auth.config.ts",
+      "e2e/package.json"
+    ],
+    "dirty_worktree": false
+  },
+  "environment": {
+    "os": "macOS 26.5 (Darwin 25.5.0)",
+    "arch": "arm64",
+    "cargo": "1.93.0",
+    "host_port_4000_untouched_by_verification": true,
+    "hub_port_4000_listener": "pre-existing cox-serve pid 63506 (not started by this verification)",
+    "secrets": "fixture defaults only (COXAGENT_ADMIN_*); no production credentials, tokens, or DSNs recorded"
+  },
+  "runner": {
+    "command": "see gates[].command; all commands run from repo root unless the command starts with `cd e2e`",
+    "started_at": "2027-01-01T23:13:26Z",
+    "finished_at": "2027-01-02T03:12:17Z",
+    "exit_code": 1,
+    "exit_code_note": "Gate-level exit codes are recorded per gate; the full-workspace run's exit code was not captured because its test binary did not terminate (see gate cargo-test-workspace and CXA-B497-1).",
+    "passed": 90,
+    "failed": 0,
+    "skipped": 2,
+    "artifact_paths": [
+      "/tmp/cxa-f497-cargo-store-gates.log",
+      "/tmp/cxa-f497-presentation-auth-enforcement.log",
+      "/tmp/cxa-f497-presentation-audit.log",
+      "/tmp/cxa-f497-presentation-stale.log",
+      "/tmp/cxa-f497-ci-wiring-gates.log",
+      "/tmp/cxa-f497-local-v1-playwright.log",
+      "/tmp/cxa-f497-auth-playwright.log",
+      "/tmp/cxa-f497-workspace-tests.log",
+      "/tmp/cxa-f497-local-default-startup.log",
+      "/tmp/cxa-f497-build.log"
+    ]
+  },
+  "gates": [
+    {
+      "id": "rust-store-auth-matrix",
+      "name": "REST store auth/gateway matrix + F497 evidence-contract gate",
+      "status": "pass",
+      "command": "cargo test -p coxagent-app --test release_evidence_f497_gate --test rest_state_store_contract --test store_auth_e2e_f285_tdd --test store_rpc_auth_gate",
+      "started_at": "2027-01-02T02:50:13Z",
+      "finished_at": "2027-01-02T02:51:02Z",
+      "exit_code": 0,
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0,
+      "suites": [
+        {
+          "binary": "release_evidence_f497_gate",
+          "passed": 7,
+          "failed": 0,
+          "duration_seconds": 0.0
+        },
+        {
+          "binary": "rest_state_store_contract",
+          "passed": 4,
+          "failed": 0,
+          "duration_seconds": 0.22
+        },
+        {
+          "binary": "store_auth_e2e_f285_tdd",
+          "passed": 7,
+          "failed": 0,
+          "duration_seconds": 1.9
+        },
+        {
+          "binary": "store_rpc_auth_gate",
+          "passed": 2,
+          "failed": 0,
+          "duration_seconds": 0.15
+        }
+      ],
+      "artifact_paths": [
+        "/tmp/cxa-f497-cargo-store-gates.log"
+      ],
+      "artifact_sha256": "7a1ddf2f997bbfbdf44a4232d62e4c1501021541c1743f7e2037db5dbd7b4b4e",
+      "reason": "all targeted tests green: 7 evidence contract, 4 REST gateway contract (12-op/coordination, bearer, conflict), 7 F285 auth acceptance, 2 twelve-op auth"
+    },
+    {
+      "id": "presentation-store-rpc-gates",
+      "name": "Presentation dispatch/auth ordering, audit/heal, stale-revision dispatch gates",
+      "status": "pass",
+      "command": "cargo test -p coxagent-presentation store_rpc_auth_enforcement_tests && cargo test -p coxagent-presentation store_rpc_audit_tests && cargo test -p coxagent-presentation store_rpc_stale_revision_tests",
+      "started_at": "2027-01-02T02:52:12Z",
+      "finished_at": "2027-01-02T02:52:22Z",
+      "exit_code": 0,
+      "passed": 21,
+      "failed": 0,
+      "skipped": 0,
+      "suites": [
+        {
+          "filter": "store_rpc_auth_enforcement_tests",
+          "passed": 5,
+          "failed": 0,
+          "duration_seconds": 0.03
+        },
+        {
+          "filter": "store_rpc_audit_tests",
+          "passed": 14,
+          "failed": 0,
+          "duration_seconds": 0.04
+        },
+        {
+          "filter": "store_rpc_stale_revision_tests",
+          "passed": 2,
+          "failed": 0,
+          "duration_seconds": 0.01
+        }
+      ],
+      "artifact_paths": [
+        "/tmp/cxa-f497-presentation-auth-enforcement.log",
+        "/tmp/cxa-f497-presentation-audit.log",
+        "/tmp/cxa-f497-presentation-stale.log"
+      ],
+      "artifact_sha256": [
+        "02b825046c3813cf4ace4c8b59a53f2a27181cb95637775ee8f1892752423d88",
+        "57faaa0d17cf956536d1992653e7d67fc2c552143664e4b9610609c17c08af18",
+        "389068c4c0f761eb73b0a9ddc000631c966b568bffd45e36c6641ae602f8c2d8"
+      ],
+      "reason": "auth-before-dispatch ordering, 404-after-authz, audit/heal refusal and stale expected-revision conflict all green"
+    },
+    {
+      "id": "ci-wiring-gates",
+      "name": "Local workflow/CI availability/visual-QA wiring guards",
+      "status": "pass",
+      "command": "cargo test -p coxagent-app --test ci_availability_gate --test e2e_acceptance_gate --test visual_qa_gate",
+      "started_at": "2027-01-02T02:52:23Z",
+      "finished_at": "2027-01-02T02:52:27Z",
+      "exit_code": 0,
+      "passed": 37,
+      "failed": 0,
+      "skipped": 0,
+      "suites": [
+        {
+          "binary": "ci_availability_gate",
+          "passed": 26,
+          "failed": 0,
+          "duration_seconds": 0.01
+        },
+        {
+          "binary": "e2e_acceptance_gate",
+          "passed": 6,
+          "failed": 0,
+          "duration_seconds": 0.03
+        },
+        {
+          "binary": "visual_qa_gate",
+          "passed": 5,
+          "failed": 0,
+          "duration_seconds": 0.01
+        }
+      ],
+      "artifact_paths": [
+        "/tmp/cxa-f497-ci-wiring-gates.log"
+      ],
+      "artifact_sha256": "7cb398ce1d7843716681bc5eb32666c21b0d578217ef1aaeabe1971b17549bcc",
+      "reason": "local workflow and visual QA guards remain armed"
+    },
+    {
+      "id": "local-v1-playwright",
+      "name": "Local v1 non-auth Playwright golden suite",
+      "status": "pass",
+      "command": "cargo build --bin coxagent && cd e2e && npx playwright test",
+      "started_at": "2027-01-02T02:53:57Z",
+      "finished_at": "2027-01-02T02:57:16Z",
+      "exit_code": 0,
+      "passed": 56,
+      "failed": 0,
+      "skipped": 0,
+      "duration_seconds": 195.6,
+      "artifact_paths": [
+        "/tmp/cxa-f497-local-v1-playwright.log",
+        "e2e/playwright-report/",
+        "e2e/test-results/"
+      ],
+      "artifact_sha256": "1b3338f7217b8060086670cb610a082fb412e5354e0ef1a07e553f99f22c6802",
+      "reason": "56/56 local v1 golden/workflow specs passed, including sprint commit/drop state round-trip and hold/resume filters; local fixture teardown handled by fixture-guard"
+    },
+    {
+      "id": "auth-playwright",
+      "name": "Auth-enabled Playwright suite / REST store browser+API paths (RBAC fixture 4518)",
+      "status": "pass",
+      "command": "cd e2e && npm run test:auth",
+      "started_at": "2027-01-02T02:58:05Z",
+      "finished_at": "2027-01-02T02:59:09Z",
+      "exit_code": 0,
+      "passed": 26,
+      "failed": 0,
+      "skipped": 0,
+      "duration_seconds": 56.4,
+      "store_auth_passed": 8,
+      "artifact_paths": [
+        "/tmp/cxa-f497-auth-playwright.log",
+        "e2e/playwright-report/",
+        "e2e/test-results/"
+      ],
+      "artifact_sha256": "b15d59a7b82d69bb26dd66973849e6908d03d659e20cdcd02d3d53aa82818aa1",
+      "reason": "26/26 auth specs green; store-auth.spec.ts 8/8 incl. no-credential 401/state untouched, forged bearer 401, admin personal-token wire shape, read-modify-write, member-tier 403, manage non-membership refusal, lead-token inheritance, runner env round-trip"
+    },
+    {
+      "id": "cargo-test-workspace",
+      "name": "Full workspace test suite (release hygiene)",
+      "status": "fail",
+      "command": "cargo test --workspace",
+      "started_at": "2027-01-01T23:13:26Z",
+      "finished_at": "2027-01-01T23:18:07Z",
+      "elapsed_seconds": 281,
+      "exit_code": null,
+      "exit_code_note": "No exit code captured: the run was stopped after coxagent-infra-telemetry's init_guard_test binary failed to terminate. The command's wrapper exited 0 after sending SIGTERM; that is not treated as a passing test result.",
+      "completed_test_binaries": 138,
+      "passed": 2428,
+      "failed": 0,
+      "ignored": 2,
+      "unrun_or_incomplete": 1,
+      "artifact_paths": [
+        "/tmp/cxa-f497-workspace-tests.log"
+      ],
+      "artifact_sha256": "5fbd65a20f63e251a0b4e545a69928ca3c15bb474899bd3c79b9acad9104dcbb",
+      "reason": "CXA-B497-1: telemetry::init_guard_test::otlp_exporter_with_an_unreachable_collector_does_not_abort_init hangs (>60s warning, final result never emitted); suite orphaned/blocked. 138 binaries emitted test summaries; the 139th (telemetry) did not. Not a test assertion failure, but the full-workspace gate is red/unrun and blocks go.",
+      "failing_tests": [
+        "coxagent_infra_telemetry::init_guard_test otlp_exporter_with_an_unreachable_collector_does_not_abort_init"
+      ]
+    },
+    {
+      "id": "local-default-store",
+      "name": "Local default startup with COXAGENT_REMOTE_STORE_URL unset (embedded web/API path)",
+      "status": "fail",
+      "command": "env -u COXAGENT_REMOTE_STORE_URL -u COXAGENT_DB_DSN -u COXAGENT_AUTH_DSN -u COXAGENT_REDIS_URL -u COXAGENT_ADMIN_USER -u COXAGENT_ADMIN_PASSWORD COXAGENT_PORT=4527 COXAGENT_METRICS_PORT=4528 ./target/debug/coxagent --state-dir /tmp/cxa-f497-local-default-v2/state serve --work-dir .",
+      "started_at": "2027-01-02T03:11:32Z",
+      "finished_at": "2027-01-02T03:12:17Z",
+      "exit_code": 0,
+      "exit_code_note": "Process was terminated by the probe's SIGTERM after 45 seconds; exit 0 reflects shutdown, not a successful HTTP readiness check.",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "expected_http": "GET /api/auth/status => 200 on 4527 with open/local default auth status; GET /api/projects => 200",
+      "observed_http": "no listener; curl failed and /api/auth/status body is empty",
+      "artifact_paths": [
+        "/tmp/cxa-f497-local-default-startup.log"
+      ],
+      "artifact_sha256": "83155ba2a137213aa43cab69db315a8f6a736ab85a91d1fdefbd63cb5191e4c4",
+      "reason": "CXA-B497-2: debug binary reports e2e fixture web assets absent for index (`web/index.html`) and exhausts the 11-port fallback scan starting at 4527. Independent of COXAGENT_REMOTE_STORE_URL; the local-v1 Playwright boot remains green because its fixture supplies the complete web tree/build path. The production default-startup claim needs the asset-path fix (or a verified documented serve path) before release."
+    }
+  ],
+  "auth_matrix": [
+    {
+      "case": "missing/forged credential, auth configured, every /store op",
+      "expected": "401 before store dispatch; state untouched",
+      "observed": "401 / no op reached",
+      "status": "pass",
+      "evidence": [
+        "store_auth_e2e_f285_tdd::ac1_without_credentials_every_store_op_is_refused_401_and_state_survives",
+        "store-auth.spec.ts AC1 no credential and forged bearer"
+      ]
+    },
+    {
+      "case": "authenticated non-manage (write/member tier) caller, every /store op",
+      "expected": "403 from manage/write gate; no op reaches store",
+      "observed": "403",
+      "status": "pass",
+      "evidence": [
+        "store_auth_e2e_f285_tdd::ac2_authenticated_without_manage_rights_on_the_project_is_403_and_reaches_no_op",
+        "store-auth.spec.ts AC2 write-tier member"
+      ]
+    },
+    {
+      "case": "manage-tier project member / personal bearer token, all 12 ops",
+      "expected": "authn + manage/write gate pass; state/coordination round-trip succeeds with no repeated sign-in",
+      "observed": "round-trip success; bearer presented; F350 inherited memberships honoured",
+      "status": "pass",
+      "evidence": [
+        "store_auth_e2e_f285_tdd::ac3_personal_token_of_a_manage_tier_member_completes_the_full_round_trip",
+        "store_rpc_auth_gate::store_requires_a_manage_principal_for_every_op",
+        "store-auth.spec.ts AC3 and runner env-credentials specs"
+      ]
+    },
+    {
+      "case": "manage-tier authenticated non-member / unregistered project",
+      "expected": "404 after authz, proving 401/403 did not fire; no unregistered project data exposed",
+      "observed": "refused by project-membership branch / 404-after-authz",
+      "status": "pass",
+      "evidence": [
+        "store_rpc_auth_enforcement_tests",
+        "store-auth.spec.ts AC2 manage-tier non-member"
+      ]
+    },
+    {
+      "case": "open mode (auth not configured)",
+      "expected": "unauthenticated store ops continue to work exactly as before P5a",
+      "observed": "unchanged acceptance",
+      "status": "pass",
+      "evidence": [
+        "store_auth_e2e_f285_tdd::ac4_open_mode_still_accepts_unauthenticated_ops_exactly_as_before_p5a",
+        "store_rpc_auth_gate::open_mode_executes_store_ops_without_credentials"
+      ]
+    },
+    {
+      "case": "stale expected_revision on save through REST adapter",
+      "expected": "HTTP 409 -> PortError::Conflict; no silent clobber",
+      "observed": "Conflict",
+      "status": "pass",
+      "evidence": [
+        "rest_state_store_contract::rest_store_rejects_stale_revision_write_with_conflict",
+        "presentation store_rpc_stale_revision_tests (2 passed)"
+      ]
+    },
+    {
+      "case": "all twelve store ops round-trip through gateway",
+      "expected": "load, version, save, claim_ticket, acquire_leader, claim_stage, release_stage, heartbeat, workers, set_desired, get_desired, acquire_operator dispatch",
+      "observed": "round-trip and coordination ops succeeded",
+      "status": "pass",
+      "evidence": [
+        "rest_state_store_contract::rest_store_satisfies_state_store_contract_over_the_gateway",
+        "rest_state_store_contract::rest_store_drives_coordination_ops_through_the_gateway",
+        "store_rpc_auth_gate::store_requires_a_manage_principal_for_every_op"
+      ]
+    }
+  ],
+  "local_v1_workflow": {
+    "status": "pass",
+    "suite": "e2e/specs (non-auth Playwright) plus local store contract tests",
+    "assertions": [
+      "56/56 golden/workflow specs pass with console-error gate",
+      "sprint scope commit/drop round-trips against the fixture and restores its state",
+      "hold/filter/resume works with counts",
+      "JsonStateStore/REST-gateway round-trip, overwrite, validation and claim persistence tests pass",
+      "e2e fixture teardown (fixture-guard) succeeded; hub port 4000 was not bound by e2e"
+    ],
+    "data_retention_note": "The Playwright fixture is wiped per run by design and the specs assert durable state survives the workflow within the run; the JSON state-store contract tests prove reload/overwrite persistence. No production data migration occurred."
+  },
+  "bugs": [
+    {
+      "id": "CXA-B497-1",
+      "title": "telemetry OTLP unreachable-collector test hangs the full workspace suite",
+      "owner_suite": "crates/infrastructure/telemetry/tests/init_guard_test.rs::otlp_exporter_with_an_unreachable_collector_does_not_abort_init",
+      "severity": "release-blocking",
+      "path": "docs/bugs/CXA-B497-1.md"
+    },
+    {
+      "id": "CXA-B497-2",
+      "title": "default local serve cannot boot embedded web from this workspace layout (e2e fixture web assets missing)",
+      "owner_suite": "local default startup / embedded web asset resolution",
+      "severity": "release-blocking",
+      "path": "docs/bugs/CXA-B497-2.md"
+    }
+  ],
+  "verification_notes": [
+    "No production domain, API, schema, or persistence changes were made for this verification.",
+    "e2e fixtures were run unchanged; no golden screenshots were regenerated.",
+    "P4 direct-DB neutralization and M6 discussion scope are explicitly excluded from this verdict.",
+    "Pending jobs: rerun full workspace with the telemetry fix; rerun default local startup with the web-asset fix; then rerun all gates on the new immutable candidate SHA/binary/fixture hashes."
+  ]
+}

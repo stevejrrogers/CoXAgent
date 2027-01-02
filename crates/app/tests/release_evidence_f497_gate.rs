@@ -3,6 +3,11 @@
 //! evidence contract itself is fail-closed, so a green report cannot be
 //! accidentally or dishonestly produced from red/unrun/partial gates.
 
+// Test fixtures intentionally serialize/parse trusted manifests with
+// `.expect(...)`: a failure here is a genuine contract violation, not a
+// recoverable runtime error.
+#![allow(clippy::expect_used)]
+
 use coxagent_application::rc_verification::{
     evaluate, Candidate, EvidenceManifest, Gate, GateStatus, Runner, Verdict,
 };
